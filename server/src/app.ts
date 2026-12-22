@@ -8,11 +8,11 @@ import { registerSocketHandlers } from './socketHandlers.ts';
 function buildAllowedOrigins(): string[] {
   const configured = (process.env.FRONTEND_URL || '')
     .split(',')
-    .map((item) => item.trim().replace(/\/+$/, ''))
+    .map((item) => item.trim().replace(/\/+$/, '').toLowerCase())
     .filter(Boolean);
 
   if (process.env.APP_URL) {
-    configured.push(process.env.APP_URL.trim().replace(/\/+$/, ''));
+    configured.push(process.env.APP_URL.trim().replace(/\/+$/, '').toLowerCase());
   }
 
   return Array.from(new Set(configured));
@@ -37,8 +37,10 @@ export function createQuizBattleServer(): {
   ) => {
     // Allow non-browser requests (health checks, curl) or same-origin requests
     if (!origin) return callback(null, true);
-    const clean = origin.replace(/\/+$/, '');
-    if (allowedOrigins.includes(clean)) return callback(null, true);
+    const clean = origin.replace(/\/+$/, '').toLowerCase();
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(clean)) {
+      return callback(null, true);
+    }
     if (!isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
       return callback(null, true);
     }

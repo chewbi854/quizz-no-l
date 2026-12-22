@@ -36,7 +36,7 @@ import { ThemeIcon } from '../components/common/ThemeIcon.tsx';
 import { BattleVersusCard } from '../components/game/BattleVersusCard.tsx';
 import { LeaderboardView } from '../components/game/LeaderboardView.tsx';
 import { PodiumView } from '../components/game/PodiumView.tsx';
-import { emitWithAck, getSocket } from '../services/socket.ts';
+import { emitWithAck, getSocket, SERVER_URL } from '../services/socket.ts';
 import { playSound } from '../utils/sound.ts';
 import {
   isAiStudioPreviewOrigin,
@@ -147,7 +147,10 @@ export const MasterPage: React.FC<MasterPageProps> = ({
     socket.on('game:masterState', onMasterState);
     socket.on('connect', onConnect);
 
-    if (socket.connected) {
+    const savedOnMount = loadMasterSession();
+    if (!savedOnMount) {
+      setRestoring(false);
+    } else if (socket.connected) {
       attemptRestore();
     } else {
       const fallback = window.setTimeout(() => setRestoring(false), 1800);
@@ -203,7 +206,23 @@ export const MasterPage: React.FC<MasterPageProps> = ({
     setBusy(false);
 
     if (!res.ok || !res.data) {
-      setError(res.error || 'Impossible de créer la partie.');
+      if (res.code === 'DISCONNECTED') {
+        const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+        const isNetlifySelf =
+          currentOrigin.includes('.netlify.app') &&
+          SERVER_URL.replace(/\/+$/, '') === currentOrigin.replace(/\/+$/, '');
+        if (isNetlifySelf) {
+          setError(
+            'Aucun serveur multijoueur n’est configuré sur Netlify : ajoutez la variable VITE_SERVER_URL (URL de votre serveur Render) dans Netlify puis redéployez le site.'
+          );
+        } else {
+          setError(
+            `Serveur multijoueur injoignable (${SERVER_URL}). Vérifiez que le service Render est démarré et que FRONTEND_URL autorise ${currentOrigin || 'votre site Netlify'}.`
+          );
+        }
+      } else {
+        setError(res.error || 'Impossible de créer la partie.');
+      }
       return;
     }
 

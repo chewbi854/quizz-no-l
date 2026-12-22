@@ -160,7 +160,7 @@ Les tests couvrent : génération de codes uniques sans caractères ambigus, cal
    - Build Command : `npm --prefix server install && npm --prefix server run build`
    - Start Command : `npm --prefix server start`
    - Health Check Path : `/health`
-4. Quand Render vous demande `FRONTEND_URL`, saisissez temporairement `*` ou attendez l'URL Netlify (étape suivante) puis mettez-la à jour avec votre vraie URL `https://votre-site.netlify.app`.
+4. Quand Render vous demande `FRONTEND_URL`, saisissez votre URL Netlify exacte (ex : `https://quizz-noell.netlify.app`, sans slash final) — vous pourrez aussi la renseigner juste après l'étape 7.
 5. Notez l'URL publique attribuée par Render (ex : `https://quiz-battle-server.onrender.com`).
 
 > **Astuce soirée de Noël (offre gratuite Render)** : les instances gratuites Render se mettent en veille après inactivité. Ouvrez `https://quiz-battle-server.onrender.com/health` 2 minutes avant de commencer la soirée pour réveiller le serveur instantanément.
