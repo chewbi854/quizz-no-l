@@ -1,0 +1,1209 @@
+import {
+  DEFAULT_BATTLE_BONUS,
+  DEFAULT_BATTLE_QUESTIONS,
+  DEFAULT_PREDICTION_BONUS,
+  DEFAULT_QUESTIONS_PER_THEME,
+  MAX_TEAMS_PER_GAME,
+  MIN_TEAMS_TO_START,
+} from '../../shared/constants.ts';
+import type {
+  AvatarConfig,
+  BattleState,
+  ClanConfig,
+  ExportedGameResult,
+  GameHistoryEntry,
+  GamePhase,
+  GameSettings,
+  MasterGameState,
+  PodiumStep,
+  PublicGameState,
+  PublicQuestion,
+  PublicTeam,
+  QuestionData,
+  RevealedQuestion,
+  TeamQuestionResult,
+  ThemeMeta,
+} from '../../shared/types.ts';
+import {
+  computePredictionWinners,
+  determineBattleWinner,
+  generateRoomCode,
+  generateSecureToken,
+  getBasePoints,
+  pickThemeQuestions,
+  safeTokenEquals,
+  scoreQuestion,
+  selectBattleFinalists,
+  sortTeamsByOverallRank,
+  sortTeamsByThemePerformance,
+  type BattleScoreEntry,
+  type SubmittedAnswer,
+} from './gameLogic.ts';
+import { getAvailableThemes, getQuestionsByTheme } from './questionBank.ts';
+import { normalizeTeamNameKey } from './validation.ts';
+
+interface InternalTeam {
+  id: string;
+  token: string;
+  socketId: string | null;
+  name: string;
+  nameKey: string;
+  members: string[];
+  avatar: AvatarConfig;
+  clan: ClanConfig;
+  ready: boolean;
+  connected: boolean;
+  score: number;
+  themeScore: number;
+  themeCorrectCount: number;
+  themeTotalResponseMs: number;
+  totalCorrectCount: number;
+  battleWins: number;
+  predictionHits: number;
+  rank: number;
+  previousRank: number;
+  themeRank: number;
+  joinedAt: number;
+}
+
+interface InternalBattle {
+  themeId: string;
+  themeName: string;
+  finalistIds: [string, string];
+  tiedCandidateIds: string[];
+  predictionsOpen: boolean;
+  predictionsByTeam: Map<string, string>;
+  questionQueue: QuestionData[];
+  currentBattleQuestionNumber: number;
+  totalBattleQuestions: number;
+  isTiebreaker: boolean;
+  needsTiebreaker: boolean;
+  stats: [BattleScoreEntry, BattleScoreEntry];
+  winnerTeamId: string | null;
+  winningReason: 'correct' | 'speed' | 'master' | null;
+  correctPredictors: string[];
+  resolved: boolean;
+}
+
+interface InternalGame {
+  code: string;
+  masterToken: string;
+  masterSocketId: string | null;
+  phase: GamePhase;
+  registrationOpen: boolean;
+  started: boolean;
+  settings: GameSettings;
+  availableThemes: ThemeMeta[];
+  currentThemeIndex: number;
+  themeQuestionQueue: QuestionData[];
+  currentThemeQuestionNumber: number;
+  currentQuestionData: QuestionData | null;
+  currentQuestionOpenedAt: number;
+  currentQuestionIsBattle: boolean;
+  currentQuestionIsTiebreaker: boolean;
+  currentQuestionScored: boolean;
+  answersByTeam: Map<string, SubmittedAnswer>;
+  lastQuestionResults: TeamQuestionResult[] | null;
+  lastRevealedQuestion: RevealedQuestion | null;
+  usedQuestionIds: Set<string>;
+  teams: Map<string, InternalTeam>;
+  battle: InternalBattle | null;
+  podiumStep: PodiumStep;
+  history: GameHistoryEntry[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export class GameError extends Error {
+  public readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const DEFAULT_SELECTED_THEMES = ['geographie', 'cinema', 'sciences', 'gastronomie', 'culture'];
+
+export class GameManager {
+  private games = new Map<string, InternalGame>();
+  private availableThemes = getAvailableThemes();
+
+  private requireGame(code: string): InternalGame {
+    const normalized = code.trim().toUpperCase();
+    const game = this.games.get(normalized);
+    if (!game) {
+      throw new GameError(
+        'GAME_NOT_FOUND',
+        'Partie introuvable. Elle a peut-être expiré suite à un redémarrage du serveur.'
+      );
+    }
+    return game;
+  }
+
+  private assertMaster(game: InternalGame, masterToken: string): void {
+    if (!safeTokenEquals(masterToken, game.masterToken)) {
+      throw new GameError('UNAUTHORIZED', 'Action réservée au maître de jeu.');
+    }
+  }
+
+  private requireTeamByToken(game: InternalGame, teamToken: string): InternalTeam {
+    for (const team of game.teams.values()) {
+      if (safeTokenEquals(teamToken, team.token)) {
+        return team;
+      }
+    }
+    throw new GameError('UNAUTHORIZED_TEAM', 'Session équipe invalide ou supprimée.');
+  }
+
+  private refreshRanks(game: InternalGame, capturePrevious = false): void {
+    const teamList = Array.from(game.teams.values());
+    if (capturePrevious) {
+      for (const team of teamList) {
+        team.previousRank = team.rank;
+      }
+    }
+    const overall = sortTeamsByOverallRank(teamList);
+    overall.forEach((team, idx) => {
+      team.rank = idx + 1;
+      if (!capturePrevious && team.previousRank === 0) {
+        team.previousRank = idx + 1;
+      }
+    });
+
+    const byTheme = sortTeamsByThemePerformance(teamList);
+    byTheme.forEach((team, idx) => {
+      team.themeRank = idx + 1;
+    });
+  }
+
+  private getCurrentThemeMeta(game: InternalGame): ThemeMeta | null {
+    const themeId = game.settings.selectedThemeIds[game.currentThemeIndex];
+    if (!themeId) return null;
+    return game.availableThemes.find((t) => t.id === themeId) ?? null;
+  }
+
+  private toPublicTeam(game: InternalGame, team: InternalTeam): PublicTeam {
+    return {
+      id: team.id,
+      name: team.name,
+      members: [...team.members],
+      avatar: team.avatar,
+      clan: team.clan,
+      ready: team.ready,
+      connected: team.connected,
+      score: team.score,
+      themeScore: team.themeScore,
+      themeCorrectCount: team.themeCorrectCount,
+      themeTotalResponseMs: team.themeTotalResponseMs,
+      totalCorrectCount: team.totalCorrectCount,
+      battleWins: team.battleWins,
+      predictionHits: team.predictionHits,
+      rank: team.rank,
+      previousRank: team.previousRank,
+      themeRank: team.themeRank,
+      hasAnsweredCurrent: game.answersByTeam.has(team.id),
+      joinedAt: team.joinedAt,
+    };
+  }
+
+  private toPublicQuestion(game: InternalGame): PublicQuestion | null {
+    const q = game.currentQuestionData;
+    if (!q) return null;
+    const theme = game.availableThemes.find((t) => t.id === q.themeId);
+    const total = game.currentQuestionIsBattle
+      ? game.battle?.totalBattleQuestions ?? game.settings.battleQuestionsCount
+      : Math.min(game.settings.questionsPerTheme, game.themeQuestionQueue.length + game.currentThemeQuestionNumber);
+    const num = game.currentQuestionIsBattle
+      ? game.battle?.currentBattleQuestionNumber ?? 1
+      : game.currentThemeQuestionNumber;
+    return {
+      id: q.id,
+      themeId: q.themeId,
+      themeName: theme?.name ?? q.themeId,
+      difficulty: q.difficulty,
+      basePoints: game.currentQuestionIsBattle ? 0 : getBasePoints(q.difficulty),
+      prompt: q.prompt,
+      choices: [...q.choices] as [string, string, string, string],
+      questionNumber: num,
+      totalQuestions: total,
+      isBattle: game.currentQuestionIsBattle,
+      isTiebreaker: game.currentQuestionIsTiebreaker,
+      openedAt: game.currentQuestionOpenedAt,
+    };
+  }
+
+  private toPublicBattle(game: InternalGame, forTeamId?: string): BattleState | null {
+    const b = game.battle;
+    if (!b) return null;
+    return {
+      themeId: b.themeId,
+      themeName: b.themeName,
+      finalistIds: [...b.finalistIds] as [string, string],
+      tiedCandidateIds: [...b.tiedCandidateIds],
+      predictionsOpen: b.predictionsOpen,
+      predictionCount: b.predictionsByTeam.size,
+      predictedTeamIds: Array.from(b.predictionsByTeam.keys()),
+      myPredictionTargetId: forTeamId ? b.predictionsByTeam.get(forTeamId) ?? null : undefined,
+      currentBattleQuestionNumber: b.currentBattleQuestionNumber,
+      totalBattleQuestions: b.totalBattleQuestions,
+      isTiebreaker: b.isTiebreaker,
+      needsTiebreaker: b.needsTiebreaker,
+      stats: [{ ...b.stats[0] }, { ...b.stats[1] }],
+      winnerTeamId: b.winnerTeamId,
+      winningReason: b.winningReason,
+      correctPredictors: [...b.correctPredictors],
+      predictionBonusPoints: game.settings.predictionBonusPoints,
+      battleBonusPoints: game.settings.battleBonusPoints,
+    };
+  }
+
+  public getPublicState(code: string, forTeamId?: string): PublicGameState {
+    const game = this.requireGame(code);
+    const orderedTeams = sortTeamsByOverallRank(Array.from(game.teams.values())).map((t) =>
+      this.toPublicTeam(game, t)
+    );
+    const currentTheme = this.getCurrentThemeMeta(game);
+    const showActiveQuestion =
+      game.phase === 'QUESTION_ACTIVE' ||
+      game.phase === 'QUESTION_CLOSED' ||
+      game.phase === 'BATTLE_QUESTION_ACTIVE' ||
+      game.phase === 'BATTLE_QUESTION_CLOSED';
+    const showRevealed =
+      game.phase === 'QUESTION_REVEALED' || game.phase === 'BATTLE_QUESTION_REVEALED';
+
+    const myAnswer = forTeamId ? game.answersByTeam.get(forTeamId) : undefined;
+    const myLastResult =
+      forTeamId && game.lastQuestionResults
+        ? game.lastQuestionResults.find((r) => r.teamId === forTeamId) ?? null
+        : null;
+
+    return {
+      code: game.code,
+      phase: game.phase,
+      registrationOpen: game.registrationOpen,
+      started: game.started,
+      settings: {
+        ...game.settings,
+        selectedThemeIds: [...game.settings.selectedThemeIds],
+      },
+      availableThemes: game.availableThemes,
+      currentThemeIndex: game.currentThemeIndex,
+      currentTheme,
+      currentQuestion: showActiveQuestion ? this.toPublicQuestion(game) : null,
+      revealedQuestion: showRevealed ? game.lastRevealedQuestion : null,
+      lastQuestionResults:
+        showRevealed && game.lastQuestionResults ? game.lastQuestionResults.map((r) => ({ ...r })) : null,
+      answeredTeamIds: Array.from(game.answersByTeam.keys()),
+      teams: orderedTeams,
+      battle: this.toPublicBattle(game, forTeamId),
+      podiumStep: game.podiumStep,
+      history: game.history.map((h) => ({ ...h })),
+      updatedAt: game.updatedAt,
+      myTeamId: forTeamId,
+      myAnswerIndex: myAnswer ? myAnswer.selectedIndex : null,
+      myLastResult,
+    };
+  }
+
+  public getMasterState(code: string): MasterGameState {
+    const game = this.requireGame(code);
+    const base = this.getPublicState(code);
+    const answeredDetails = Array.from(game.answersByTeam.values())
+      .sort((a, b) => a.receivedAt - b.receivedAt)
+      .map((a) => ({
+        teamId: a.teamId,
+        teamName: a.teamName,
+        responseMs: a.responseMs,
+      }));
+
+    return {
+      ...base,
+      masterQuestionAnswerIndex: game.currentQuestionData?.correctIndex ?? null,
+      masterQuestionExplanation: game.currentQuestionData?.explanation ?? null,
+      answeredDetails,
+      masterBattleExtras: game.battle
+        ? {
+            predictionsByTeam: Object.fromEntries(game.battle.predictionsByTeam.entries()),
+          }
+        : null,
+      usedQuestionCount: game.usedQuestionIds.size,
+    };
+  }
+
+  public hasGame(code: string): boolean {
+    return this.games.has(code.trim().toUpperCase());
+  }
+
+  public getActiveGameCount(): number {
+    return this.games.size;
+  }
+
+  public getGameCodes(): string[] {
+    return Array.from(this.games.keys());
+  }
+
+  public getTeamSockets(code: string): Array<{ teamId: string; socketId: string }> {
+    const game = this.games.get(code.trim().toUpperCase());
+    if (!game) return [];
+    const list: Array<{ teamId: string; socketId: string }> = [];
+    for (const team of game.teams.values()) {
+      if (team.socketId) {
+        list.push({ teamId: team.id, socketId: team.socketId });
+      }
+    }
+    return list;
+  }
+
+  public getMasterSocketId(code: string): string | null {
+    return this.games.get(code.trim().toUpperCase())?.masterSocketId ?? null;
+  }
+
+  public createGame(masterSocketId: string): { code: string; masterToken: string; state: MasterGameState } {
+    const code = generateRoomCode(new Set(this.games.keys()));
+    const masterToken = generateSecureToken();
+    const now = Date.now();
+
+    const game: InternalGame = {
+      code,
+      masterToken,
+      masterSocketId,
+      phase: 'LOBBY',
+      registrationOpen: true,
+      started: false,
+      settings: {
+        speedBonusEnabled: true,
+        questionsPerTheme: DEFAULT_QUESTIONS_PER_THEME,
+        battleQuestionsCount: DEFAULT_BATTLE_QUESTIONS,
+        battleBonusPoints: DEFAULT_BATTLE_BONUS,
+        predictionBonusPoints: DEFAULT_PREDICTION_BONUS,
+        selectedThemeIds: DEFAULT_SELECTED_THEMES.filter((id) =>
+          this.availableThemes.some((t) => t.id === id)
+        ),
+      },
+      availableThemes: this.availableThemes,
+      currentThemeIndex: -1,
+      themeQuestionQueue: [],
+      currentThemeQuestionNumber: 0,
+      currentQuestionData: null,
+      currentQuestionOpenedAt: 0,
+      currentQuestionIsBattle: false,
+      currentQuestionIsTiebreaker: false,
+      currentQuestionScored: false,
+      answersByTeam: new Map(),
+      lastQuestionResults: null,
+      lastRevealedQuestion: null,
+      usedQuestionIds: new Set(),
+      teams: new Map(),
+      battle: null,
+      podiumStep: 'INTRO',
+      history: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.games.set(code, game);
+    return { code, masterToken, state: this.getMasterState(code) };
+  }
+
+  public reconnectMaster(code: string, masterToken: string, socketId: string): MasterGameState {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    game.masterSocketId = socketId;
+    game.updatedAt = Date.now();
+    return this.getMasterState(game.code);
+  }
+
+  public joinTeam(
+    params: {
+      code: string;
+      teamName: string;
+      member1: string;
+      member2?: string;
+      avatar: AvatarConfig;
+      clan: ClanConfig;
+    },
+    socketId: string
+  ): { teamId: string; teamToken: string; state: PublicGameState } {
+    const game = this.requireGame(params.code);
+    if (!game.registrationOpen) {
+      throw new GameError('REGISTRATION_CLOSED', 'Les inscriptions sont fermées pour cette partie.');
+    }
+    if (game.started) {
+      throw new GameError('GAME_STARTED', 'La partie a déjà commencé.');
+    }
+    if (game.teams.size >= MAX_TEAMS_PER_GAME) {
+      throw new GameError('GAME_FULL', `Le nombre maximum d’équipes (${MAX_TEAMS_PER_GAME}) est atteint.`);
+    }
+
+    const nameKey = normalizeTeamNameKey(params.teamName);
+    for (const existing of game.teams.values()) {
+      if (existing.nameKey === nameKey) {
+        throw new GameError('DUPLICATE_NAME', 'Ce nom d’équipe est déjà utilisé dans cette partie.');
+      }
+    }
+
+    const teamId = `team_${generateSecureToken().slice(0, 12)}`;
+    const teamToken = generateSecureToken();
+    const members = params.member2 && params.member2.trim().length > 0
+      ? [params.member1.trim(), params.member2.trim()]
+      : [params.member1.trim()];
+
+    const team: InternalTeam = {
+      id: teamId,
+      token: teamToken,
+      socketId,
+      name: params.teamName.trim(),
+      nameKey,
+      members,
+      avatar: params.avatar,
+      clan: params.clan,
+      ready: false,
+      connected: true,
+      score: 0,
+      themeScore: 0,
+      themeCorrectCount: 0,
+      themeTotalResponseMs: 0,
+      totalCorrectCount: 0,
+      battleWins: 0,
+      predictionHits: 0,
+      rank: game.teams.size + 1,
+      previousRank: game.teams.size + 1,
+      themeRank: game.teams.size + 1,
+      joinedAt: Date.now(),
+    };
+
+    game.teams.set(teamId, team);
+    this.refreshRanks(game);
+    game.updatedAt = Date.now();
+
+    return {
+      teamId,
+      teamToken,
+      state: this.getPublicState(game.code, teamId),
+    };
+  }
+
+  public reconnectTeam(
+    code: string,
+    teamToken: string,
+    socketId: string
+  ): { teamId: string; state: PublicGameState } {
+    const game = this.requireGame(code);
+    const team = this.requireTeamByToken(game, teamToken);
+    team.socketId = socketId;
+    team.connected = true;
+    game.updatedAt = Date.now();
+    return {
+      teamId: team.id,
+      state: this.getPublicState(game.code, team.id),
+    };
+  }
+
+  public handleSocketDisconnect(socketId: string): Array<{ code: string; role: 'master' | 'team'; teamId?: string }> {
+    const affected: Array<{ code: string; role: 'master' | 'team'; teamId?: string }> = [];
+    for (const game of this.games.values()) {
+      if (game.masterSocketId === socketId) {
+        game.masterSocketId = null;
+        affected.push({ code: game.code, role: 'master' });
+      }
+      for (const team of game.teams.values()) {
+        if (team.socketId === socketId) {
+          team.socketId = null;
+          team.connected = false;
+          game.updatedAt = Date.now();
+          affected.push({ code: game.code, role: 'team', teamId: team.id });
+        }
+      }
+    }
+    return affected;
+  }
+
+  public setTeamReady(code: string, teamToken: string, ready: boolean): { teamId: string } {
+    const game = this.requireGame(code);
+    const team = this.requireTeamByToken(game, teamToken);
+    if (game.phase !== 'LOBBY') {
+      throw new GameError('INVALID_PHASE', 'Le statut prêt ne peut être modifié que dans la salle d’attente.');
+    }
+    team.ready = Boolean(ready);
+    game.updatedAt = Date.now();
+    return { teamId: team.id };
+  }
+
+  public removeTeam(code: string, masterToken: string, teamId: string): string | null {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    const team = game.teams.get(teamId);
+    if (!team) {
+      throw new GameError('TEAM_NOT_FOUND', 'Équipe introuvable.');
+    }
+    const kickedSocketId = team.socketId;
+    game.teams.delete(teamId);
+    game.answersByTeam.delete(teamId);
+    if (game.battle) {
+      game.battle.predictionsByTeam.delete(teamId);
+      game.battle.tiedCandidateIds = game.battle.tiedCandidateIds.filter((id) => id !== teamId);
+    }
+    this.refreshRanks(game);
+    game.updatedAt = Date.now();
+    return kickedSocketId;
+  }
+
+  public setRegistrationOpen(code: string, masterToken: string, open: boolean): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (game.started && open) {
+      throw new GameError('GAME_STARTED', 'Impossible de rouvrir les inscriptions une fois la partie lancée.');
+    }
+    game.registrationOpen = Boolean(open);
+    game.updatedAt = Date.now();
+  }
+
+  public updateSettings(code: string, masterToken: string, patch: Partial<GameSettings>): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (patch.speedBonusEnabled !== undefined) {
+      game.settings.speedBonusEnabled = patch.speedBonusEnabled;
+    }
+    if (patch.questionsPerTheme !== undefined) {
+      game.settings.questionsPerTheme = patch.questionsPerTheme;
+    }
+    if (patch.battleQuestionsCount !== undefined) {
+      game.settings.battleQuestionsCount = patch.battleQuestionsCount;
+    }
+    if (patch.battleBonusPoints !== undefined) {
+      game.settings.battleBonusPoints = patch.battleBonusPoints;
+    }
+    if (patch.predictionBonusPoints !== undefined) {
+      game.settings.predictionBonusPoints = patch.predictionBonusPoints;
+    }
+    if (patch.selectedThemeIds !== undefined && !game.started) {
+      game.settings.selectedThemeIds = Array.from(new Set(patch.selectedThemeIds));
+    }
+    game.updatedAt = Date.now();
+  }
+
+  public startGame(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (game.started) {
+      return; // Idempotent
+    }
+    if (game.teams.size < MIN_TEAMS_TO_START) {
+      throw new GameError(
+        'NOT_ENOUGH_TEAMS',
+        `Il faut au moins ${MIN_TEAMS_TO_START} équipes inscrites pour lancer la partie.`
+      );
+    }
+    if (game.settings.selectedThemeIds.length === 0) {
+      throw new GameError('NO_THEMES', 'Sélectionnez au moins un thème.');
+    }
+
+    game.registrationOpen = false;
+    game.started = true;
+    this.prepareTheme(game, 0);
+  }
+
+  private prepareTheme(game: InternalGame, themeIndex: number): void {
+    const themeId = game.settings.selectedThemeIds[themeIndex];
+    if (!themeId) {
+      throw new GameError('NO_MORE_THEMES', 'Aucun thème suivant disponible.');
+    }
+    game.currentThemeIndex = themeIndex;
+    game.currentThemeQuestionNumber = 0;
+    game.currentQuestionData = null;
+    game.currentQuestionIsBattle = false;
+    game.currentQuestionIsTiebreaker = false;
+    game.currentQuestionScored = false;
+    game.answersByTeam.clear();
+    game.lastQuestionResults = null;
+    game.lastRevealedQuestion = null;
+    game.battle = null;
+
+    for (const team of game.teams.values()) {
+      team.themeScore = 0;
+      team.themeCorrectCount = 0;
+      team.themeTotalResponseMs = 0;
+    }
+
+    const pool = getQuestionsByTheme(themeId);
+    const chosen = pickThemeQuestions(pool, game.usedQuestionIds, game.settings.questionsPerTheme);
+    game.themeQuestionQueue = chosen;
+    this.refreshRanks(game);
+    game.phase = 'THEME_INTRO';
+    game.updatedAt = Date.now();
+  }
+
+  public launchNextQuestion(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    const allowedPhases: GamePhase[] = ['THEME_INTRO', 'QUESTION_REVEALED'];
+    if (!allowedPhases.includes(game.phase)) {
+      throw new GameError('INVALID_PHASE', 'Impossible de lancer une question à cette étape.');
+    }
+    const nextQ = game.themeQuestionQueue.shift();
+    if (!nextQ) {
+      throw new GameError('NO_MORE_QUESTIONS', 'Toutes les questions de ce thème ont été posées.');
+    }
+
+    game.usedQuestionIds.add(nextQ.id);
+    game.currentThemeQuestionNumber += 1;
+    game.currentQuestionData = nextQ;
+    game.currentQuestionOpenedAt = Date.now();
+    game.currentQuestionIsBattle = false;
+    game.currentQuestionIsTiebreaker = false;
+    game.currentQuestionScored = false;
+    game.answersByTeam.clear();
+    game.lastQuestionResults = null;
+    game.lastRevealedQuestion = null;
+    game.phase = 'QUESTION_ACTIVE';
+    game.updatedAt = Date.now();
+  }
+
+  public submitAnswer(
+    code: string,
+    teamToken: string,
+    questionId: string,
+    selectedIndex: number
+  ): { teamId: string; receivedAt: number } {
+    const game = this.requireGame(code);
+    const team = this.requireTeamByToken(game, teamToken);
+
+    const isQuestionOpen =
+      game.phase === 'QUESTION_ACTIVE' || game.phase === 'BATTLE_QUESTION_ACTIVE';
+    if (!isQuestionOpen || !game.currentQuestionData) {
+      throw new GameError('QUESTION_CLOSED', 'Les réponses ne sont pas ouvertes actuellement.');
+    }
+    if (game.currentQuestionData.id !== questionId) {
+      throw new GameError('STALE_QUESTION', 'Cette question n’est plus active.');
+    }
+    if (game.currentQuestionIsBattle) {
+      if (!game.battle || !game.battle.finalistIds.includes(team.id)) {
+        throw new GameError('NOT_FINALIST', 'Seules les deux équipes en Battle peuvent répondre.');
+      }
+    }
+    if (game.answersByTeam.has(team.id)) {
+      throw new GameError('ALREADY_ANSWERED', 'Votre équipe a déjà validé sa réponse.');
+    }
+
+    const receivedAt = Date.now();
+    const responseMs = Math.max(0, receivedAt - game.currentQuestionOpenedAt);
+    game.answersByTeam.set(team.id, {
+      teamId: team.id,
+      teamName: team.name,
+      selectedIndex,
+      receivedAt,
+      responseMs,
+    });
+    game.updatedAt = Date.now();
+
+    return { teamId: team.id, receivedAt };
+  }
+
+  public closeAnswers(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (game.phase === 'QUESTION_ACTIVE') {
+      game.phase = 'QUESTION_CLOSED';
+      game.updatedAt = Date.now();
+      return;
+    }
+    if (game.phase === 'BATTLE_QUESTION_ACTIVE') {
+      game.phase = 'BATTLE_QUESTION_CLOSED';
+      game.updatedAt = Date.now();
+      return;
+    }
+    if (game.phase === 'QUESTION_CLOSED' || game.phase === 'BATTLE_QUESTION_CLOSED') {
+      return; // Idempotent
+    }
+    throw new GameError('INVALID_PHASE', 'Aucune question active à fermer.');
+  }
+
+  public revealAnswer(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    const isNormalReveal = game.phase === 'QUESTION_CLOSED' || game.phase === 'QUESTION_ACTIVE';
+    const isBattleReveal =
+      game.phase === 'BATTLE_QUESTION_CLOSED' || game.phase === 'BATTLE_QUESTION_ACTIVE';
+
+    if (!isNormalReveal && !isBattleReveal) {
+      if (game.phase === 'QUESTION_REVEALED' || game.phase === 'BATTLE_QUESTION_REVEALED') {
+        return; // Idempotent double-click guard
+      }
+      throw new GameError('INVALID_PHASE', 'Aucune réponse à révéler.');
+    }
+    if (!game.currentQuestionData) {
+      throw new GameError('NO_QUESTION', 'Aucune question chargée.');
+    }
+
+    if (!game.currentQuestionScored) {
+      const targetTeams = isBattleReveal && game.battle
+        ? game.battle.finalistIds
+            .map((id) => game.teams.get(id))
+            .filter((t): t is InternalTeam => Boolean(t))
+        : Array.from(game.teams.values());
+
+      const results = scoreQuestion(
+        game.currentQuestionData,
+        targetTeams.map((t) => ({ id: t.id, name: t.name })),
+        game.answersByTeam,
+        {
+          speedBonusEnabled: game.settings.speedBonusEnabled,
+          isBattle: isBattleReveal,
+        }
+      );
+
+      this.refreshRanks(game, true);
+
+      if (isBattleReveal && game.battle) {
+        for (const res of results) {
+          const statIdx = game.battle.finalistIds.indexOf(res.teamId);
+          if (statIdx === 0 || statIdx === 1) {
+            if (res.isCorrect) {
+              game.battle.stats[statIdx].correctCount += 1;
+              game.battle.stats[statIdx].totalResponseMs += res.responseMs ?? 0;
+              const team = game.teams.get(res.teamId);
+              if (team) team.totalCorrectCount += 1;
+            } else if (res.responseMs !== null) {
+              game.battle.stats[statIdx].totalResponseMs += res.responseMs;
+            } else {
+              // No answer counts as heavy time penalty for tie-break fairness
+              game.battle.stats[statIdx].totalResponseMs += 60000;
+            }
+          }
+        }
+      } else {
+        for (const res of results) {
+          const team = game.teams.get(res.teamId);
+          if (!team) continue;
+          team.score += res.totalEarned;
+          team.themeScore += res.totalEarned;
+          if (res.isCorrect) {
+            team.themeCorrectCount += 1;
+            team.totalCorrectCount += 1;
+          }
+          if (res.responseMs !== null) {
+            team.themeTotalResponseMs += res.responseMs;
+          } else {
+            team.themeTotalResponseMs += 60000;
+          }
+        }
+      }
+
+      const publicQ = this.toPublicQuestion(game)!;
+      game.lastRevealedQuestion = {
+        ...publicQ,
+        correctIndex: game.currentQuestionData.correctIndex,
+        explanation: game.currentQuestionData.explanation,
+      };
+      game.lastQuestionResults = results;
+      game.currentQuestionScored = true;
+      this.refreshRanks(game, false);
+    }
+
+    game.phase = isBattleReveal ? 'BATTLE_QUESTION_REVEALED' : 'QUESTION_REVEALED';
+    game.updatedAt = Date.now();
+  }
+
+  public showThemeLeaderboard(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (game.phase !== 'QUESTION_REVEALED') {
+      throw new GameError('INVALID_PHASE', 'Révélez la question avant d’afficher le classement du thème.');
+    }
+    this.refreshRanks(game);
+    game.phase = 'THEME_LEADERBOARD';
+    game.updatedAt = Date.now();
+  }
+
+  public startBattlePredictions(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (game.phase !== 'THEME_LEADERBOARD') {
+      throw new GameError('INVALID_PHASE', 'Affichez le classement du thème avant la Battle.');
+    }
+    const theme = this.getCurrentThemeMeta(game);
+    if (!theme) {
+      throw new GameError('NO_THEME', 'Thème actif introuvable.');
+    }
+
+    const selection = selectBattleFinalists(Array.from(game.teams.values()));
+    if (!selection.finalists) {
+      throw new GameError('NOT_ENOUGH_TEAMS', 'Il faut au moins deux équipes pour lancer une Battle.');
+    }
+
+    const [f1, f2] = selection.finalists;
+    const t1 = game.teams.get(f1)!;
+    const t2 = game.teams.get(f2)!;
+
+    const pool = getQuestionsByTheme(theme.id);
+    const battleQuestions = pickThemeQuestions(
+      pool,
+      game.usedQuestionIds,
+      game.settings.battleQuestionsCount
+    );
+
+    // If bank ever runs low on unused questions, allow picking from full theme pool as fallback
+    const queue =
+      battleQuestions.length > 0
+        ? battleQuestions
+        : pickThemeQuestions(pool, new Set(), game.settings.battleQuestionsCount);
+
+    game.battle = {
+      themeId: theme.id,
+      themeName: theme.name,
+      finalistIds: [t1.id, t2.id],
+      tiedCandidateIds: selection.tiedCandidateIds,
+      predictionsOpen: true,
+      predictionsByTeam: new Map(),
+      questionQueue: queue,
+      currentBattleQuestionNumber: 0,
+      totalBattleQuestions: queue.length,
+      isTiebreaker: false,
+      needsTiebreaker: false,
+      stats: [
+        { teamId: t1.id, teamName: t1.name, correctCount: 0, totalResponseMs: 0 },
+        { teamId: t2.id, teamName: t2.name, correctCount: 0, totalResponseMs: 0 },
+      ],
+      winnerTeamId: null,
+      winningReason: null,
+      correctPredictors: [],
+      resolved: false,
+    };
+
+    game.phase = 'PREDICTION_OPEN';
+    game.updatedAt = Date.now();
+  }
+
+  public overrideBattleFinalists(
+    code: string,
+    masterToken: string,
+    finalistIds: [string, string]
+  ): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (!game.battle || (game.phase !== 'PREDICTION_OPEN' && game.phase !== 'PREDICTION_LOCKED')) {
+      throw new GameError('INVALID_PHASE', 'Impossible de modifier les finalistes à cette étape.');
+    }
+    const [id1, id2] = finalistIds;
+    if (id1 === id2) {
+      throw new GameError('INVALID_FINALISTS', 'Sélectionnez deux équipes différentes.');
+    }
+    const t1 = game.teams.get(id1);
+    const t2 = game.teams.get(id2);
+    if (!t1 || !t2) {
+      throw new GameError('TEAM_NOT_FOUND', 'Finaliste introuvable.');
+    }
+
+    game.battle.finalistIds = [id1, id2];
+    game.battle.tiedCandidateIds = [];
+    game.battle.predictionsByTeam.delete(id1);
+    game.battle.predictionsByTeam.delete(id2);
+    game.battle.stats = [
+      { teamId: t1.id, teamName: t1.name, correctCount: 0, totalResponseMs: 0 },
+      { teamId: t2.id, teamName: t2.name, correctCount: 0, totalResponseMs: 0 },
+    ];
+    game.updatedAt = Date.now();
+  }
+
+  public submitPrediction(
+    code: string,
+    teamToken: string,
+    targetTeamId: string
+  ): { teamId: string; targetTeamId: string } {
+    const game = this.requireGame(code);
+    const team = this.requireTeamByToken(game, teamToken);
+
+    if (game.phase !== 'PREDICTION_OPEN' || !game.battle || !game.battle.predictionsOpen) {
+      throw new GameError('PREDICTIONS_CLOSED', 'Les pronostics ne sont pas ouverts.');
+    }
+    if (game.battle.finalistIds.includes(team.id)) {
+      throw new GameError('FINALIST_CANNOT_PREDICT', 'Les équipes en Battle ne peuvent pas pronostiquer.');
+    }
+    if (!game.battle.finalistIds.includes(targetTeamId)) {
+      throw new GameError('INVALID_TARGET', 'Pronostic invalide.');
+    }
+
+    game.battle.predictionsByTeam.set(team.id, targetTeamId);
+    game.updatedAt = Date.now();
+    return { teamId: team.id, targetTeamId };
+  }
+
+  public lockPredictions(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (!game.battle || (game.phase !== 'PREDICTION_OPEN' && game.phase !== 'PREDICTION_LOCKED')) {
+      throw new GameError('INVALID_PHASE', 'Aucune phase de pronostic active.');
+    }
+    game.battle.predictionsOpen = false;
+    game.phase = 'PREDICTION_LOCKED';
+    game.updatedAt = Date.now();
+  }
+
+  public startBattleIntro(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (!game.battle || (game.phase !== 'PREDICTION_LOCKED' && game.phase !== 'PREDICTION_OPEN')) {
+      throw new GameError('INVALID_PHASE', 'Verrouillez les pronostics avant de lancer le duel.');
+    }
+    game.battle.predictionsOpen = false;
+    game.phase = 'BATTLE_INTRO';
+    game.updatedAt = Date.now();
+  }
+
+  public launchNextBattleQuestion(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    if (!game.battle) {
+      throw new GameError('NO_BATTLE', 'Aucune Battle active.');
+    }
+    const allowed: GamePhase[] = ['BATTLE_INTRO', 'BATTLE_QUESTION_REVEALED', 'BATTLE_RESULT'];
+    if (!allowed.includes(game.phase)) {
+      throw new GameError('INVALID_PHASE', 'Impossible de lancer la question de Battle maintenant.');
+    }
+
+    const nextQ = game.battle.questionQueue.shift();
+    if (!nextQ) {
+      throw new GameError('NO_MORE_BATTLE_QUESTIONS', 'Toutes les questions prévues pour cette Battle sont terminées.');
+    }
+
+    game.usedQuestionIds.add(nextQ.id);
+    game.battle.currentBattleQuestionNumber += 1;
+    game.battle.isTiebreaker = false;
+    game.battle.needsTiebreaker = false;
+    game.currentQuestionData = nextQ;
+    game.currentQuestionOpenedAt = Date.now();
+    game.currentQuestionIsBattle = true;
+    game.currentQuestionIsTiebreaker = false;
+    game.currentQuestionScored = false;
+    game.answersByTeam.clear();
+    game.lastQuestionResults = null;
+    game.lastRevealedQuestion = null;
+    game.phase = 'BATTLE_QUESTION_ACTIVE';
+    game.updatedAt = Date.now();
+  }
+
+  public launchBattleTiebreaker(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (!game.battle) {
+      throw new GameError('NO_BATTLE', 'Aucune Battle active.');
+    }
+    const pool = getQuestionsByTheme(game.battle.themeId);
+    const picked = pickThemeQuestions(pool, game.usedQuestionIds, 1);
+    const question = picked[0] ?? pickThemeQuestions(pool, new Set(), 1)[0];
+    if (!question) {
+      throw new GameError('NO_QUESTION', 'Aucune question de départage disponible.');
+    }
+
+    game.usedQuestionIds.add(question.id);
+    game.battle.currentBattleQuestionNumber += 1;
+    game.battle.totalBattleQuestions = Math.max(
+      game.battle.totalBattleQuestions,
+      game.battle.currentBattleQuestionNumber
+    );
+    game.battle.isTiebreaker = true;
+    game.battle.needsTiebreaker = false;
+    game.currentQuestionData = question;
+    game.currentQuestionOpenedAt = Date.now();
+    game.currentQuestionIsBattle = true;
+    game.currentQuestionIsTiebreaker = true;
+    game.currentQuestionScored = false;
+    game.answersByTeam.clear();
+    game.lastQuestionResults = null;
+    game.lastRevealedQuestion = null;
+    game.phase = 'BATTLE_QUESTION_ACTIVE';
+    game.updatedAt = Date.now();
+  }
+
+  public revealBattleResult(code: string, masterToken: string, manualWinnerId?: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (!game.battle) {
+      throw new GameError('NO_BATTLE', 'Aucune Battle active.');
+    }
+    if (game.phase === 'BATTLE_RESULT' && game.battle.resolved) {
+      return; // Idempotent
+    }
+    if (game.phase !== 'BATTLE_QUESTION_REVEALED' && game.phase !== 'BATTLE_RESULT') {
+      throw new GameError('INVALID_PHASE', 'Révélez la question de Battle avant d’annoncer le vainqueur.');
+    }
+
+    const battle = game.battle;
+    let winnerTeamId: string | null = null;
+    let reason: 'correct' | 'speed' | 'master' | null = null;
+
+    if (manualWinnerId && battle.finalistIds.includes(manualWinnerId)) {
+      winnerTeamId = manualWinnerId;
+      reason = 'master';
+    } else {
+      const outcome = determineBattleWinner(battle.stats);
+      winnerTeamId = outcome.winnerTeamId;
+      reason = outcome.reason;
+    }
+
+    if (!winnerTeamId) {
+      battle.needsTiebreaker = true;
+      game.phase = 'BATTLE_QUESTION_REVEALED';
+      game.updatedAt = Date.now();
+      return;
+    }
+
+    if (!battle.resolved) {
+      this.refreshRanks(game, true);
+      const winner = game.teams.get(winnerTeamId);
+      if (winner) {
+        winner.score += game.settings.battleBonusPoints;
+        winner.battleWins += 1;
+      }
+
+      const correctPredictors = computePredictionWinners(
+        battle.predictionsByTeam,
+        battle.finalistIds,
+        winnerTeamId
+      );
+      for (const pid of correctPredictors) {
+        const predictor = game.teams.get(pid);
+        if (predictor) {
+          predictor.score += game.settings.predictionBonusPoints;
+          predictor.predictionHits += 1;
+        }
+      }
+
+      battle.winnerTeamId = winnerTeamId;
+      battle.winningReason = reason;
+      battle.correctPredictors = correctPredictors;
+      battle.needsTiebreaker = false;
+      battle.resolved = true;
+
+      game.history.push({
+        themeId: battle.themeId,
+        themeName: battle.themeName,
+        battleWinnerId: winnerTeamId,
+        finalistIds: [...battle.finalistIds] as [string, string],
+        correctPredictors: [...correctPredictors],
+      });
+
+      this.refreshRanks(game, false);
+    }
+
+    game.phase = 'BATTLE_RESULT';
+    game.updatedAt = Date.now();
+  }
+
+  public advanceToNextTheme(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+
+    const allowed: GamePhase[] = ['THEME_LEADERBOARD', 'BATTLE_RESULT'];
+    if (!allowed.includes(game.phase)) {
+      throw new GameError('INVALID_PHASE', 'Terminez le thème ou la Battle avant de passer au suivant.');
+    }
+
+    // Record history entry if skipped Battle directly from THEME_LEADERBOARD
+    if (game.phase === 'THEME_LEADERBOARD') {
+      const theme = this.getCurrentThemeMeta(game);
+      if (theme) {
+        game.history.push({
+          themeId: theme.id,
+          themeName: theme.name,
+          battleWinnerId: null,
+          finalistIds: null,
+          correctPredictors: [],
+        });
+      }
+    }
+
+    const nextIndex = game.currentThemeIndex + 1;
+    if (nextIndex >= game.settings.selectedThemeIds.length) {
+      game.phase = 'FINAL_LEADERBOARD';
+      game.updatedAt = Date.now();
+      return;
+    }
+
+    this.prepareTheme(game, nextIndex);
+  }
+
+  public finishGame(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    this.refreshRanks(game);
+    game.registrationOpen = false;
+    game.phase = 'PODIUM';
+    game.podiumStep = 'INTRO';
+    game.updatedAt = Date.now();
+  }
+
+  public showFinalLeaderboard(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    this.refreshRanks(game);
+    game.phase = 'FINAL_LEADERBOARD';
+    game.updatedAt = Date.now();
+  }
+
+  public setPodiumStep(code: string, masterToken: string, step: PodiumStep): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    if (game.phase !== 'PODIUM') {
+      game.phase = 'PODIUM';
+    }
+    game.podiumStep = step;
+    game.updatedAt = Date.now();
+  }
+
+  public exportResults(code: string, masterToken: string): ExportedGameResult {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    this.refreshRanks(game);
+    const ranked = sortTeamsByOverallRank(Array.from(game.teams.values()));
+    return {
+      exportedAt: new Date().toISOString(),
+      gameCode: game.code,
+      settings: {
+        ...game.settings,
+        selectedThemeIds: [...game.settings.selectedThemeIds],
+      },
+      podium: ranked.map((t, idx) => ({
+        rank: idx + 1,
+        teamName: t.name,
+        members: [...t.members],
+        score: t.score,
+        totalCorrectCount: t.totalCorrectCount,
+        battleWins: t.battleWins,
+        predictionHits: t.predictionHits,
+      })),
+      history: game.history.map((h) => ({ ...h })),
+    };
+  }
+
+  public closeGame(code: string, masterToken: string): string[] {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    const socketIds = Array.from(game.teams.values())
+      .map((t) => t.socketId)
+      .filter((id): id is string => Boolean(id));
+    this.games.delete(game.code);
+    return socketIds;
+  }
+
+  /** Clean up stale games inactive for more than 12 hours to protect server RAM. */
+  public pruneExpiredGames(maxIdleMs = 12 * 60 * 60 * 1000): number {
+    const now = Date.now();
+    let removed = 0;
+    for (const [code, game] of this.games.entries()) {
+      if (now - game.updatedAt > maxIdleMs) {
+        this.games.delete(code);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+}

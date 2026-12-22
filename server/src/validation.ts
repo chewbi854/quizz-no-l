@@ -1,0 +1,128 @@
+import { z } from 'zod';
+import {
+  ACCESSORY_STYLES,
+  BACKGROUND_STYLES,
+  DECOR_STYLES,
+  EXPRESSION_PRESETS,
+  EYE_COLORS,
+  EYE_STYLES,
+  EYEBROW_STYLES,
+  FACE_SHAPES,
+  GLASSES_STYLES,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  HEADWEAR_STYLES,
+  MOUTH_STYLES,
+  NOSE_STYLES,
+  OUTFIT_COLORS,
+  OUTFIT_STYLES,
+  SKIN_TONES,
+} from '../../shared/avatarOptions.ts';
+import { CLAN_EMBLEMS, ROOM_CODE_LENGTH } from '../../shared/constants.ts';
+import { THEME_DEFINITIONS } from './questionBank.ts';
+
+function idEnum(items: ReadonlyArray<{ readonly id: string }>) {
+  const allowed = new Set(items.map((item) => item.id));
+  return z.string().refine((val) => allowed.has(val), { message: 'Option invalide.' });
+}
+
+const cleanText = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .refine((s) => s.length >= min && s.length <= max, {
+      message: `Longueur attendue entre ${min} et ${max} caractères.`,
+    });
+
+export const roomCodeSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+  .refine((s) => s.length === ROOM_CODE_LENGTH, {
+    message: `Le code de partie doit contenir ${ROOM_CODE_LENGTH} caractères.`,
+  });
+
+export const avatarSchema = z.object({
+  faceShape: idEnum(FACE_SHAPES),
+  skinTone: idEnum(SKIN_TONES),
+  hairStyle: idEnum(HAIR_STYLES),
+  hairColor: idEnum(HAIR_COLORS),
+  eyeStyle: idEnum(EYE_STYLES),
+  eyeColor: idEnum(EYE_COLORS),
+  eyebrowStyle: idEnum(EYEBROW_STYLES),
+  noseStyle: idEnum(NOSE_STYLES),
+  mouthStyle: idEnum(MOUTH_STYLES),
+  outfitStyle: idEnum(OUTFIT_STYLES),
+  outfitColor: idEnum(OUTFIT_COLORS),
+  glassesStyle: idEnum(GLASSES_STYLES),
+  headwearStyle: idEnum(HEADWEAR_STYLES),
+  accessoryStyle: idEnum(ACCESSORY_STYLES),
+  decorStyle: idEnum(DECOR_STYLES),
+  backgroundStyle: idEnum(BACKGROUND_STYLES),
+  expression: idEnum(EXPRESSION_PRESETS),
+});
+
+const hexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Couleur hexadécimale invalide.');
+
+export const clanSchema = z.object({
+  primaryColor: hexColorSchema,
+  secondaryColor: hexColorSchema,
+  emblem: idEnum(CLAN_EMBLEMS),
+});
+
+export const joinTeamSchema = z.object({
+  code: roomCodeSchema,
+  teamName: cleanText(2, 24),
+  member1: cleanText(1, 20),
+  member2: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .refine((s) => s.length <= 20, 'Le deuxième prénom est trop long.')
+    .optional(),
+  avatar: avatarSchema,
+  clan: clanSchema,
+});
+
+const validThemeIds = new Set(THEME_DEFINITIONS.map((t) => t.id));
+
+export const settingsUpdateSchema = z.object({
+  speedBonusEnabled: z.boolean().optional(),
+  questionsPerTheme: z.number().int().min(2).max(8).optional(),
+  battleQuestionsCount: z.number().int().min(1).max(4).optional(),
+  battleBonusPoints: z.number().int().min(100).max(1000).optional(),
+  predictionBonusPoints: z.number().int().min(0).max(500).optional(),
+  selectedThemeIds: z
+    .array(z.string().refine((id) => validThemeIds.has(id), 'Thème inconnu.'))
+    .min(1)
+    .max(THEME_DEFINITIONS.length)
+    .optional(),
+});
+
+export const submitAnswerSchema = z.object({
+  code: roomCodeSchema,
+  teamToken: z.string().min(16).max(128),
+  questionId: z.string().min(2).max(64),
+  selectedIndex: z.number().int().min(0).max(3),
+});
+
+export const submitPredictionSchema = z.object({
+  code: roomCodeSchema,
+  teamToken: z.string().min(16).max(128),
+  targetTeamId: z.string().min(4).max(64),
+});
+
+export const masterAuthSchema = z.object({
+  code: roomCodeSchema,
+  masterToken: z.string().min(16).max(128),
+});
+
+export const teamAuthSchema = z.object({
+  code: roomCodeSchema,
+  teamToken: z.string().min(16).max(128),
+});
+
+export function normalizeTeamNameKey(name: string): string {
+  return name.trim().toLocaleLowerCase('fr').replace(/\s+/g, ' ');
+}

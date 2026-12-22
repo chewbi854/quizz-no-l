@@ -1,0 +1,13 @@
+[build]
+  # Construit le frontend depuis le dossier client/ tout en gardant accès au dossier shared/
+  command = "npm --prefix client install && npm --prefix client run build"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Redirections SPA pour que /maitre et /inviter fonctionnent directement
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

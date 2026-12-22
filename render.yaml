@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: quiz-battle-server
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix server install && npm --prefix server run build
+    startCommand: npm --prefix server start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        sync: false

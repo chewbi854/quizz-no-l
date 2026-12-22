@@ -1,0 +1,140 @@
+@import "tailwindcss";
+@source "./";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-studio-deep: #211844;
+  --color-studio-base: #30245E;
+  --color-studio-card: #3A2C70;
+  --color-brand-violet: #6C4BEF;
+  --color-brand-turquoise: #24C8B5;
+  --color-brand-orange: #FFB547;
+  --color-brand-coral: #F16B73;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #30245E;
+    color: #F8F7FC;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select {
+    outline-color: #24C8B5;
+  }
+}
+
+/* Studio backdrop subtle radial spotlight (no garish neon glow) */
+.studio-backdrop {
+  background-color: #30245E;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(108, 75, 239, 0.36), transparent 65%),
+    radial-gradient(circle at 88% 82%, rgba(36, 200, 181, 0.12), transparent 45%),
+    radial-gradient(circle at 12% 76%, rgba(255, 181, 71, 0.10), transparent 40%);
+}
+
+@keyframes qb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qb-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qb-slide-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes qb-slide-right {
+  0% {
+    opacity: 0;
+    transform: translateX(28px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.anim-fade-up {
+  animation: qb-fade-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-pop-in {
+  animation: qb-pop-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-vs-left {
+  animation: qb-slide-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-vs-right {
+  animation: qb-slide-right 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect both OS preference and explicit in-app reduced motion toggle */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up,
+  .anim-pop-in,
+  .anim-vs-left,
+  .anim-vs-right {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-reduced-motion="true"] .anim-fade-up,
+html[data-reduced-motion="true"] .anim-pop-in,
+html[data-reduced-motion="true"] .anim-vs-left,
+html[data-reduced-motion="true"] .anim-vs-right {
+  animation: none !important;
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  transition-duration: 0.01ms !important;
+}
