@@ -8,6 +8,7 @@ export function useSocketConnection() {
     getSocket().connected ? 'connected' : 'reconnecting'
   );
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
 
   useEffect(() => {
     const socket = getSocket();
@@ -27,9 +28,15 @@ export function useSocketConnection() {
 
     const ping = () => {
       if (!socket.connected) return;
-      const start = performance.now();
-      socket.emit('heartbeat:ping', null, () => {
-        setLatencyMs(Math.round(performance.now() - start));
+      const startPerf = performance.now();
+      const startWall = Date.now();
+      socket.emit('heartbeat:ping', null, (res?: { ok?: boolean; data?: { serverTime?: number } }) => {
+        const rtt = performance.now() - startPerf;
+        setLatencyMs(Math.round(rtt));
+        const serverTime = res?.data?.serverTime;
+        if (typeof serverTime === 'number') {
+          setServerOffsetMs(serverTime - (startWall + rtt / 2));
+        }
       });
     };
 
@@ -45,5 +52,5 @@ export function useSocketConnection() {
     };
   }, []);
 
-  return { status, latencyMs };
+  return { status, latencyMs, serverOffsetMs };
 }

@@ -9,7 +9,7 @@ import { PlayerPage } from './pages/PlayerPage.tsx';
 
 export default function App() {
   const { route, navigate, queryParams } = useRoute();
-  const { status } = useSocketConnection();
+  const { status, serverOffsetMs } = useSocketConnection();
   const { soundEnabled, reducedMotion, toggleSound, toggleReducedMotion } = usePreferences();
 
   const initialCode = (queryParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -30,6 +30,7 @@ export default function App() {
           <MasterPage
             soundEnabled={soundEnabled}
             reducedMotion={reducedMotion}
+            serverOffsetMs={serverOffsetMs}
             onNavigateHome={() => navigate('/')}
           />
         ) : route === '/inviter' ? (
@@ -37,6 +38,7 @@ export default function App() {
             initialCode={initialCode}
             soundEnabled={soundEnabled}
             reducedMotion={reducedMotion}
+            serverOffsetMs={serverOffsetMs}
             onNavigateHome={() => navigate('/')}
           />
         ) : (

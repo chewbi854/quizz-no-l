@@ -93,6 +93,7 @@ export const settingsUpdateSchema = z.object({
   battleQuestionsCount: z.number().int().min(1).max(4).optional(),
   battleBonusPoints: z.number().int().min(100).max(1000).optional(),
   predictionBonusPoints: z.number().int().min(0).max(500).optional(),
+  questionTimerSeconds: z.number().int().min(0).max(120).optional(),
   selectedThemeIds: z
     .array(z.string().refine((id) => validThemeIds.has(id), 'Thème inconnu.'))
     .min(1)

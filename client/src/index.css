@@ -85,6 +85,50 @@
   }
 }
 
+@keyframes qb-question-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qb-reveal-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes qb-timer-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes qb-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .anim-fade-up {
   animation: qb-fade-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -99,6 +143,23 @@
 
 .anim-vs-right {
   animation: qb-slide-right 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-question-enter {
+  animation: qb-question-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-reveal-enter {
+  animation: qb-reveal-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-timer-pulse {
+  animation: qb-timer-pulse 0.85s ease-in-out infinite;
+}
+
+.anim-bar-grow {
+  transform-origin: left center;
+  animation: qb-bar-grow 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .tabular-nums {
@@ -118,7 +179,11 @@
   .anim-fade-up,
   .anim-pop-in,
   .anim-vs-left,
-  .anim-vs-right {
+  .anim-vs-right,
+  .anim-question-enter,
+  .anim-reveal-enter,
+  .anim-timer-pulse,
+  .anim-bar-grow {
     animation: none !important;
   }
   *, *::before, *::after {
@@ -129,7 +194,11 @@
 html[data-reduced-motion="true"] .anim-fade-up,
 html[data-reduced-motion="true"] .anim-pop-in,
 html[data-reduced-motion="true"] .anim-vs-left,
-html[data-reduced-motion="true"] .anim-vs-right {
+html[data-reduced-motion="true"] .anim-vs-right,
+html[data-reduced-motion="true"] .anim-question-enter,
+html[data-reduced-motion="true"] .anim-reveal-enter,
+html[data-reduced-motion="true"] .anim-timer-pulse,
+html[data-reduced-motion="true"] .anim-bar-grow {
   animation: none !important;
 }
 

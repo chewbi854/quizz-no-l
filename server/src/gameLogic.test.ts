@@ -229,3 +229,101 @@ test('full authoritative GameManager lifecycle protects answers, double submits,
   assert.equal(exported.podium.length, 3);
   assert.equal(exported.podium[0].teamName, 'Les Lutins');
 });
+
+test('remainingAnswerCount tracks pending teams and auto-reveals when everyone answers', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0 });
+  const { code, masterToken } = gm.createGame('master-auto');
+  const t1 = gm.joinTeam(
+    { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's1'
+  );
+  const t2 = gm.joinTeam(
+    { code, teamName: 'Beta', member1: 'B', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's2'
+  );
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionsPerTheme: 2,
+    questionTimerSeconds: 20,
+  });
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+
+  const s0 = gm.getPublicState(code);
+  assert.equal(s0.expectedAnswerCount, 2);
+  assert.equal(s0.remainingAnswerCount, 2);
+  assert.ok(s0.currentQuestion?.endsAt);
+
+  const qId = s0.currentQuestion!.id;
+  const correctIdx = QUESTION_BANK.find((q) => q.id === qId)!.correctIndex;
+  const r1 = gm.submitAnswer(code, t1.teamToken, qId, correctIdx);
+  assert.equal(r1.allAnswered, false);
+  const s1 = gm.getPublicState(code);
+  assert.equal(s1.phase, 'QUESTION_ACTIVE');
+  assert.equal(s1.remainingAnswerCount, 1);
+
+  const r2 = gm.submitAnswer(code, t2.teamToken, qId, (correctIdx + 1) % 4);
+  assert.equal(r2.allAnswered, true);
+  const s2 = gm.getPublicState(code);
+  assert.equal(s2.phase, 'QUESTION_REVEALED');
+  assert.equal(s2.closedReason, 'all_answered');
+  assert.ok(s2.teams.find((t) => t.id === t1.teamId)!.score > 0);
+  assert.equal(s2.teams.find((t) => t.id === t2.teamId)!.score, 0);
+  gm.closeGame(code, masterToken);
+});
+
+test('questionTimerSeconds=0 disables automatic timer', () => {
+  const gm = new GameManager();
+  const { code, masterToken } = gm.createGame('master-notimer');
+  gm.joinTeam(
+    { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's1'
+  );
+  gm.joinTeam(
+    { code, teamName: 'Beta', member1: 'B', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's2'
+  );
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 0,
+  });
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+  const state = gm.getPublicState(code);
+  assert.equal(state.currentQuestion?.endsAt, null);
+  assert.equal(state.currentQuestion?.durationSeconds, 0);
+  gm.closeGame(code, masterToken);
+});
+
+test('server countdown timer closes and reveals automatically on timeout', async () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0 });
+  const { code, masterToken } = gm.createGame('master-timeout');
+  gm.joinTeam(
+    { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's1'
+  );
+  gm.joinTeam(
+    { code, teamName: 'Beta', member1: 'B', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
+    's2'
+  );
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 1,
+  });
+
+  let transitionFired = false;
+  gm.setAutoTransitionHandler((c) => {
+    if (c === code) transitionFired = true;
+  });
+
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+  assert.equal(gm.getPublicState(code).phase, 'QUESTION_ACTIVE');
+
+  await new Promise((resolve) => setTimeout(resolve, 1150));
+  const after = gm.getPublicState(code);
+  assert.equal(transitionFired, true);
+  assert.equal(after.phase, 'QUESTION_REVEALED');
+  assert.equal(after.closedReason, 'timeout');
+  gm.closeGame(code, masterToken);
+});

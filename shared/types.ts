@@ -100,6 +100,8 @@ export interface PublicQuestion {
   isBattle: boolean;
   isTiebreaker?: boolean;
   openedAt: number;
+  durationSeconds: number;
+  endsAt: number | null;
 }
 
 export interface RevealedQuestion extends PublicQuestion {
@@ -125,6 +127,7 @@ export interface GameSettings {
   battleQuestionsCount: number;
   battleBonusPoints: number;
   predictionBonusPoints: number;
+  questionTimerSeconds: number;
   selectedThemeIds: string[];
 }
 
@@ -181,6 +184,9 @@ export interface PublicGameState {
   revealedQuestion: RevealedQuestion | null;
   lastQuestionResults: TeamQuestionResult[] | null;
   answeredTeamIds: string[];
+  expectedAnswerCount: number;
+  remainingAnswerCount: number;
+  closedReason: 'manual' | 'timeout' | 'all_answered' | null;
   teams: PublicTeam[];
   battle: BattleState | null;
   podiumStep: PodiumStep;

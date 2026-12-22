@@ -24,6 +24,7 @@ import {
   ANSWER_LETTERS,
   DIFFICULTY_LABELS,
   MIN_TEAMS_TO_START,
+  QUESTION_TIMER_OPTIONS,
 } from '../../../shared/index.ts';
 import type {
   ExportedGameResult,
@@ -36,6 +37,7 @@ import { ThemeIcon } from '../components/common/ThemeIcon.tsx';
 import { BattleVersusCard } from '../components/game/BattleVersusCard.tsx';
 import { LeaderboardView } from '../components/game/LeaderboardView.tsx';
 import { PodiumView } from '../components/game/PodiumView.tsx';
+import { QuestionTimer } from '../components/game/QuestionTimer.tsx';
 import { emitWithAck, getSocket, SERVER_URL } from '../services/socket.ts';
 import { playSound } from '../utils/sound.ts';
 import {
@@ -50,6 +52,7 @@ import {
 interface MasterPageProps {
   soundEnabled: boolean;
   reducedMotion: boolean;
+  serverOffsetMs?: number;
   onNavigateHome: () => void;
 }
 
@@ -74,6 +77,7 @@ const PHASE_LABELS: Record<string, string> = {
 export const MasterPage: React.FC<MasterPageProps> = ({
   soundEnabled,
   reducedMotion,
+  serverOffsetMs = 0,
 }) => {
   const [session, setSession] = useState<{ code: string; masterToken: string } | null>(null);
   const [game, setGame] = useState<MasterGameState | null>(null);
@@ -771,7 +775,26 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
                 {showSettings && (
                   <div className="space-y-5 pt-2 border-t border-white/10">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                      <label className="space-y-1.5 text-xs font-semibold text-[#C5BEDF]">
+                        <span>Chrono / question</span>
+                        <select
+                          value={game.settings.questionTimerSeconds}
+                          onChange={(e) =>
+                            runMasterAction('master:updateSettings', {
+                              settings: { questionTimerSeconds: Number(e.target.value) },
+                            })
+                          }
+                          className="w-full h-11 px-3 rounded-xl bg-[#1A1238] border border-white/15 text-white font-semibold"
+                        >
+                          {QUESTION_TIMER_OPTIONS.map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec === 0 ? 'Désactivé' : `${sec} secondes`}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
                       <label className="space-y-1.5 text-xs font-semibold text-[#C5BEDF]">
                         <span>Questions / thème</span>
                         <select
@@ -960,8 +983,18 @@ export const MasterPage: React.FC<MasterPageProps> = ({
             phase === 'BATTLE_QUESTION_ACTIVE' ||
             phase === 'BATTLE_QUESTION_CLOSED') &&
             activeQ && (
-              <div className="space-y-4 anim-fade-up">
+              <div key={`active-${activeQ.id}`} className="space-y-4 anim-question-enter">
                 <div className="rounded-3xl bg-white text-[#23194A] p-6 sm:p-8 shadow-xl space-y-5">
+                  <QuestionTimer
+                    endsAt={activeQ.endsAt}
+                    durationSeconds={activeQ.durationSeconds}
+                    answeredCount={game.answeredDetails.length}
+                    expectedCount={game.expectedAnswerCount || expectedAnswerersCount}
+                    remainingCount={game.remainingAnswerCount}
+                    clockOffsetMs={serverOffsetMs}
+                    variant="light"
+                  />
+
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                     <span className="text-[#6C4BEF]">
                       {activeQ.isBattle
@@ -973,9 +1006,15 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                       {DIFFICULTY_LABELS[activeQ.difficulty]}
                       {!activeQ.isBattle && ` (${activeQ.basePoints} pts)`}
                     </span>
-                    <span className="font-mono text-[#30245E] tabular-nums">
-                      {game.answeredDetails.length} / {expectedAnswerersCount} réponse{game.answeredDetails.length > 1 ? 's' : ''}
-                    </span>
+                    {(phase === 'QUESTION_CLOSED' || phase === 'BATTLE_QUESTION_CLOSED') && (
+                      <span className="text-[#F16B73]">
+                        {game.closedReason === 'all_answered'
+                          ? 'Tout le monde a répondu !'
+                          : game.closedReason === 'timeout'
+                            ? 'Temps écoulé'
+                            : 'Réponses fermées'}
+                      </span>
+                    )}
                   </div>
 
                   <h2 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
@@ -1028,29 +1067,53 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
           {/* REVEALED QUESTION */}
           {(phase === 'QUESTION_REVEALED' || phase === 'BATTLE_QUESTION_REVEALED') && revealedQ && (
-            <div className="space-y-4 anim-pop-in">
+            <div key={`reveal-${revealedQ.id}`} className="space-y-4 anim-reveal-enter">
               <div className="rounded-3xl bg-white text-[#23194A] p-6 sm:p-7 shadow-xl space-y-4">
-                <p className="text-xs font-bold text-[#24C8B5]">
-                  Réponse officielle · {revealedQ.themeName}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                  <p className="text-[#148F80]">
+                    Réponse officielle · {revealedQ.themeName}
+                  </p>
+                  {game.closedReason === 'all_answered' && (
+                    <span className="text-[#6C4BEF]">Tout le monde a répondu</span>
+                  )}
+                  {game.closedReason === 'timeout' && (
+                    <span className="text-[#F16B73]">Temps écoulé</span>
+                  )}
+                </div>
                 <h2 className="font-display text-2xl font-extrabold">{revealedQ.prompt}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {revealedQ.choices.map((c, idx) => {
                     const correct = idx === revealedQ.correctIndex;
+                    const count = game.lastQuestionResults
+                      ? game.lastQuestionResults.filter((r) => r.selectedIndex === idx).length
+                      : 0;
+                    const totalRespondents = Math.max(1, game.lastQuestionResults?.length ?? 1);
+                    const pct = Math.round((count / totalRespondents) * 100);
                     return (
                       <div
                         key={idx}
-                        className={`flex items-center gap-3 p-4 rounded-2xl font-bold border-2 ${
+                        className={`relative overflow-hidden flex items-center gap-3 p-4 rounded-2xl font-bold border-2 ${
                           correct
-                            ? 'bg-[#24C8B5]/20 border-[#24C8B5] text-[#1A1238]'
+                            ? 'bg-[#24C8B5]/15 border-[#24C8B5] text-[#1A1238]'
                             : 'bg-[#F3F1F8] border-transparent text-[#6E678A]'
                         }`}
                       >
-                        <span className="w-8 h-8 rounded-xl bg-black/10 flex items-center justify-center font-display font-extrabold shrink-0">
+                        {count > 0 && (
+                          <div
+                            className={`absolute inset-y-0 left-0 anim-bar-grow ${
+                              correct ? 'bg-[#24C8B5]/25' : 'bg-[#6C4BEF]/12'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        )}
+                        <span className="relative z-10 w-8 h-8 rounded-xl bg-black/10 flex items-center justify-center font-display font-extrabold shrink-0">
                           {ANSWER_LETTERS[idx]}
                         </span>
-                        <span className="flex-1">{c}</span>
-                        {correct && <CheckCircle2 className="w-5 h-5 text-[#148F80] shrink-0" />}
+                        <span className="relative z-10 flex-1">{c}</span>
+                        <span className="relative z-10 font-mono text-xs font-extrabold tabular-nums shrink-0">
+                          {count}
+                        </span>
+                        {correct && <CheckCircle2 className="relative z-10 w-5 h-5 text-[#148F80] shrink-0" />}
                       </div>
                     );
                   })}
@@ -1074,8 +1137,10 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                             {r.isCorrect ? '✓' : '✗'}
                           </span>
                           <span className="font-semibold text-white truncate">{r.teamName}</span>
-                          {r.selectedIndex !== null && (
+                          {r.selectedIndex !== null ? (
                             <span className="text-xs text-[#C5BEDF]">({ANSWER_LETTERS[r.selectedIndex]})</span>
+                          ) : (
+                            <span className="text-xs text-[#FFB547]">(sans réponse)</span>
                           )}
                         </div>
                         <span className="font-mono font-bold text-[#FFB547] tabular-nums shrink-0">
@@ -1090,6 +1155,15 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                     ))}
                   </ul>
                 </div>
+              )}
+
+              {!revealedQ.isBattle && (
+                <LeaderboardView
+                  teams={game.teams}
+                  mode="overall"
+                  compact
+                  title="Classement général en direct"
+                />
               )}
 
               {phase === 'BATTLE_QUESTION_REVEALED' && battle?.needsTiebreaker && (

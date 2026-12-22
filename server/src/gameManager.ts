@@ -2,6 +2,7 @@ import {
   DEFAULT_BATTLE_BONUS,
   DEFAULT_BATTLE_QUESTIONS,
   DEFAULT_PREDICTION_BONUS,
+  DEFAULT_QUESTION_TIMER_SECONDS,
   DEFAULT_QUESTIONS_PER_THEME,
   MAX_TEAMS_PER_GAME,
   MIN_TEAMS_TO_START,
@@ -99,9 +100,12 @@ interface InternalGame {
   currentThemeQuestionNumber: number;
   currentQuestionData: QuestionData | null;
   currentQuestionOpenedAt: number;
+  currentQuestionDurationSeconds: number;
+  currentQuestionEndsAt: number | null;
   currentQuestionIsBattle: boolean;
   currentQuestionIsTiebreaker: boolean;
   currentQuestionScored: boolean;
+  lastClosedReason: 'manual' | 'timeout' | 'all_answered' | null;
   answersByTeam: Map<string, SubmittedAnswer>;
   lastQuestionResults: TeamQuestionResult[] | null;
   lastRevealedQuestion: RevealedQuestion | null;
@@ -127,6 +131,112 @@ const DEFAULT_SELECTED_THEMES = ['geographie', 'cinema', 'sciences', 'gastronomi
 export class GameManager {
   private games = new Map<string, InternalGame>();
   private availableThemes = getAvailableThemes();
+  private questionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private autoRevealTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private autoTransitionHandler: ((code: string) => void) | null = null;
+  private readonly autoRevealDelayMs: number;
+
+  constructor(options: { autoRevealDelayMs?: number } = {}) {
+    this.autoRevealDelayMs = options.autoRevealDelayMs ?? 450;
+  }
+
+  public setAutoTransitionHandler(handler: (code: string) => void): void {
+    this.autoTransitionHandler = handler;
+  }
+
+  private clearGameTimers(code: string): void {
+    const qTimer = this.questionTimers.get(code);
+    if (qTimer) {
+      clearTimeout(qTimer);
+      this.questionTimers.delete(code);
+    }
+    const rTimer = this.autoRevealTimers.get(code);
+    if (rTimer) {
+      clearTimeout(rTimer);
+      this.autoRevealTimers.delete(code);
+    }
+  }
+
+  private getExpectedAnswerTeamIds(game: InternalGame): string[] {
+    if (game.currentQuestionIsBattle && game.battle) {
+      return game.battle.finalistIds.filter((id) => game.teams.has(id));
+    }
+    return Array.from(game.teams.keys());
+  }
+
+  private getAnswerProgress(game: InternalGame): { expected: number; remaining: number } {
+    const isQuestionPhase =
+      game.phase === 'QUESTION_ACTIVE' ||
+      game.phase === 'QUESTION_CLOSED' ||
+      game.phase === 'BATTLE_QUESTION_ACTIVE' ||
+      game.phase === 'BATTLE_QUESTION_CLOSED';
+    if (!isQuestionPhase) {
+      return { expected: 0, remaining: 0 };
+    }
+    const expectedIds = this.getExpectedAnswerTeamIds(game);
+    const remaining = expectedIds.filter((id) => !game.answersByTeam.has(id)).length;
+    return { expected: expectedIds.length, remaining };
+  }
+
+  private scheduleQuestionTimer(game: InternalGame): void {
+    this.clearGameTimers(game.code);
+    const q = game.currentQuestionData;
+    const duration = game.settings.questionTimerSeconds;
+    game.currentQuestionDurationSeconds = duration;
+    if (!q || duration <= 0) {
+      game.currentQuestionEndsAt = null;
+      return;
+    }
+
+    const questionId = q.id;
+    const code = game.code;
+    game.currentQuestionEndsAt = game.currentQuestionOpenedAt + duration * 1000;
+
+    const timer = setTimeout(() => {
+      this.questionTimers.delete(code);
+      const current = this.games.get(code);
+      if (!current) return;
+      const activePhase =
+        current.phase === 'QUESTION_ACTIVE' || current.phase === 'BATTLE_QUESTION_ACTIVE';
+      if (!activePhase || current.currentQuestionData?.id !== questionId) return;
+
+      current.lastClosedReason = 'timeout';
+      this.revealQuestionInternal(current);
+      this.autoTransitionHandler?.(code);
+    }, duration * 1000);
+    timer.unref?.();
+    this.questionTimers.set(code, timer);
+  }
+
+  private triggerAllAnsweredAutoReveal(game: InternalGame): void {
+    const code = game.code;
+    const qId = game.currentQuestionData?.id;
+    if (!qId) return;
+    this.clearGameTimers(code);
+    game.lastClosedReason = 'all_answered';
+    game.currentQuestionEndsAt = null;
+    game.phase = game.currentQuestionIsBattle ? 'BATTLE_QUESTION_CLOSED' : 'QUESTION_CLOSED';
+    game.updatedAt = Date.now();
+
+    if (this.autoRevealDelayMs <= 0) {
+      this.revealQuestionInternal(game);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      this.autoRevealTimers.delete(code);
+      const current = this.games.get(code);
+      if (!current) return;
+      const closedPhase =
+        current.phase === 'QUESTION_CLOSED' || current.phase === 'BATTLE_QUESTION_CLOSED';
+      if (!closedPhase || current.currentQuestionData?.id !== qId) return;
+
+      this.revealQuestionInternal(current);
+      this.autoTransitionHandler?.(code);
+    }, this.autoRevealDelayMs);
+    timer.unref?.();
+    this.autoRevealTimers.set(code, timer);
+  }
 
   private requireGame(code: string): InternalGame {
     const normalized = code.trim().toUpperCase();
@@ -229,6 +339,8 @@ export class GameManager {
       isBattle: game.currentQuestionIsBattle,
       isTiebreaker: game.currentQuestionIsTiebreaker,
       openedAt: game.currentQuestionOpenedAt,
+      durationSeconds: game.currentQuestionDurationSeconds,
+      endsAt: game.currentQuestionEndsAt,
     };
   }
 
@@ -277,6 +389,8 @@ export class GameManager {
         ? game.lastQuestionResults.find((r) => r.teamId === forTeamId) ?? null
         : null;
 
+    const progress = this.getAnswerProgress(game);
+
     return {
       code: game.code,
       phase: game.phase,
@@ -294,6 +408,9 @@ export class GameManager {
       lastQuestionResults:
         showRevealed && game.lastQuestionResults ? game.lastQuestionResults.map((r) => ({ ...r })) : null,
       answeredTeamIds: Array.from(game.answersByTeam.keys()),
+      expectedAnswerCount: progress.expected,
+      remainingAnswerCount: progress.remaining,
+      closedReason: game.lastClosedReason,
       teams: orderedTeams,
       battle: this.toPublicBattle(game, forTeamId),
       podiumStep: game.podiumStep,
@@ -376,6 +493,7 @@ export class GameManager {
         battleQuestionsCount: DEFAULT_BATTLE_QUESTIONS,
         battleBonusPoints: DEFAULT_BATTLE_BONUS,
         predictionBonusPoints: DEFAULT_PREDICTION_BONUS,
+        questionTimerSeconds: DEFAULT_QUESTION_TIMER_SECONDS,
         selectedThemeIds: DEFAULT_SELECTED_THEMES.filter((id) =>
           this.availableThemes.some((t) => t.id === id)
         ),
@@ -386,9 +504,12 @@ export class GameManager {
       currentThemeQuestionNumber: 0,
       currentQuestionData: null,
       currentQuestionOpenedAt: 0,
+      currentQuestionDurationSeconds: DEFAULT_QUESTION_TIMER_SECONDS,
+      currentQuestionEndsAt: null,
       currentQuestionIsBattle: false,
       currentQuestionIsTiebreaker: false,
       currentQuestionScored: false,
+      lastClosedReason: null,
       answersByTeam: new Map(),
       lastQuestionResults: null,
       lastRevealedQuestion: null,
@@ -544,6 +665,14 @@ export class GameManager {
       game.battle.tiedCandidateIds = game.battle.tiedCandidateIds.filter((id) => id !== teamId);
     }
     this.refreshRanks(game);
+    const activePhase =
+      game.phase === 'QUESTION_ACTIVE' || game.phase === 'BATTLE_QUESTION_ACTIVE';
+    if (activePhase) {
+      const expected = this.getExpectedAnswerTeamIds(game);
+      if (expected.length > 0 && expected.every((id) => game.answersByTeam.has(id))) {
+        this.triggerAllAnsweredAutoReveal(game);
+      }
+    }
     game.updatedAt = Date.now();
     return kickedSocketId;
   }
@@ -577,6 +706,9 @@ export class GameManager {
     if (patch.predictionBonusPoints !== undefined) {
       game.settings.predictionBonusPoints = patch.predictionBonusPoints;
     }
+    if (patch.questionTimerSeconds !== undefined) {
+      game.settings.questionTimerSeconds = patch.questionTimerSeconds;
+    }
     if (patch.selectedThemeIds !== undefined && !game.started) {
       game.settings.selectedThemeIds = Array.from(new Set(patch.selectedThemeIds));
     }
@@ -609,12 +741,15 @@ export class GameManager {
     if (!themeId) {
       throw new GameError('NO_MORE_THEMES', 'Aucun thème suivant disponible.');
     }
+    this.clearGameTimers(game.code);
     game.currentThemeIndex = themeIndex;
     game.currentThemeQuestionNumber = 0;
     game.currentQuestionData = null;
+    game.currentQuestionEndsAt = null;
     game.currentQuestionIsBattle = false;
     game.currentQuestionIsTiebreaker = false;
     game.currentQuestionScored = false;
+    game.lastClosedReason = null;
     game.answersByTeam.clear();
     game.lastQuestionResults = null;
     game.lastRevealedQuestion = null;
@@ -654,10 +789,12 @@ export class GameManager {
     game.currentQuestionIsBattle = false;
     game.currentQuestionIsTiebreaker = false;
     game.currentQuestionScored = false;
+    game.lastClosedReason = null;
     game.answersByTeam.clear();
     game.lastQuestionResults = null;
     game.lastRevealedQuestion = null;
     game.phase = 'QUESTION_ACTIVE';
+    this.scheduleQuestionTimer(game);
     game.updatedAt = Date.now();
   }
 
@@ -666,7 +803,7 @@ export class GameManager {
     teamToken: string,
     questionId: string,
     selectedIndex: number
-  ): { teamId: string; receivedAt: number } {
+  ): { teamId: string; receivedAt: number; allAnswered: boolean } {
     const game = this.requireGame(code);
     const team = this.requireTeamByToken(game, teamToken);
 
@@ -678,6 +815,10 @@ export class GameManager {
     if (game.currentQuestionData.id !== questionId) {
       throw new GameError('STALE_QUESTION', 'Cette question n’est plus active.');
     }
+    const receivedAt = Date.now();
+    if (game.currentQuestionEndsAt && receivedAt > game.currentQuestionEndsAt + 400) {
+      throw new GameError('QUESTION_CLOSED', 'Le temps imparti est écoulé.');
+    }
     if (game.currentQuestionIsBattle) {
       if (!game.battle || !game.battle.finalistIds.includes(team.id)) {
         throw new GameError('NOT_FINALIST', 'Seules les deux équipes en Battle peuvent répondre.');
@@ -687,7 +828,6 @@ export class GameManager {
       throw new GameError('ALREADY_ANSWERED', 'Votre équipe a déjà validé sa réponse.');
     }
 
-    const receivedAt = Date.now();
     const responseMs = Math.max(0, receivedAt - game.currentQuestionOpenedAt);
     game.answersByTeam.set(team.id, {
       teamId: team.id,
@@ -698,7 +838,14 @@ export class GameManager {
     });
     game.updatedAt = Date.now();
 
-    return { teamId: team.id, receivedAt };
+    const expectedIds = this.getExpectedAnswerTeamIds(game);
+    const allAnswered =
+      expectedIds.length > 0 && expectedIds.every((id) => game.answersByTeam.has(id));
+    if (allAnswered) {
+      this.triggerAllAnsweredAutoReveal(game);
+    }
+
+    return { teamId: team.id, receivedAt, allAnswered };
   }
 
   public closeAnswers(code: string, masterToken: string): void {
@@ -706,11 +853,17 @@ export class GameManager {
     this.assertMaster(game, masterToken);
 
     if (game.phase === 'QUESTION_ACTIVE') {
+      this.clearGameTimers(game.code);
+      game.currentQuestionEndsAt = null;
+      game.lastClosedReason = 'manual';
       game.phase = 'QUESTION_CLOSED';
       game.updatedAt = Date.now();
       return;
     }
     if (game.phase === 'BATTLE_QUESTION_ACTIVE') {
+      this.clearGameTimers(game.code);
+      game.currentQuestionEndsAt = null;
+      game.lastClosedReason = 'manual';
       game.phase = 'BATTLE_QUESTION_CLOSED';
       game.updatedAt = Date.now();
       return;
@@ -721,23 +874,23 @@ export class GameManager {
     throw new GameError('INVALID_PHASE', 'Aucune question active à fermer.');
   }
 
-  public revealAnswer(code: string, masterToken: string): void {
-    const game = this.requireGame(code);
-    this.assertMaster(game, masterToken);
-
+  private revealQuestionInternal(game: InternalGame): void {
     const isNormalReveal = game.phase === 'QUESTION_CLOSED' || game.phase === 'QUESTION_ACTIVE';
     const isBattleReveal =
       game.phase === 'BATTLE_QUESTION_CLOSED' || game.phase === 'BATTLE_QUESTION_ACTIVE';
 
     if (!isNormalReveal && !isBattleReveal) {
       if (game.phase === 'QUESTION_REVEALED' || game.phase === 'BATTLE_QUESTION_REVEALED') {
-        return; // Idempotent double-click guard
+        return; // Idempotent
       }
       throw new GameError('INVALID_PHASE', 'Aucune réponse à révéler.');
     }
     if (!game.currentQuestionData) {
       throw new GameError('NO_QUESTION', 'Aucune question chargée.');
     }
+
+    this.clearGameTimers(game.code);
+    game.currentQuestionEndsAt = null;
 
     if (!game.currentQuestionScored) {
       const targetTeams = isBattleReveal && game.battle
@@ -804,8 +957,17 @@ export class GameManager {
       this.refreshRanks(game, false);
     }
 
+    if (!game.lastClosedReason) {
+      game.lastClosedReason = 'manual';
+    }
     game.phase = isBattleReveal ? 'BATTLE_QUESTION_REVEALED' : 'QUESTION_REVEALED';
     game.updatedAt = Date.now();
+  }
+
+  public revealAnswer(code: string, masterToken: string): void {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    this.revealQuestionInternal(game);
   }
 
   public showThemeLeaderboard(code: string, masterToken: string): void {
@@ -983,10 +1145,12 @@ export class GameManager {
     game.currentQuestionIsBattle = true;
     game.currentQuestionIsTiebreaker = false;
     game.currentQuestionScored = false;
+    game.lastClosedReason = null;
     game.answersByTeam.clear();
     game.lastQuestionResults = null;
     game.lastRevealedQuestion = null;
     game.phase = 'BATTLE_QUESTION_ACTIVE';
+    this.scheduleQuestionTimer(game);
     game.updatedAt = Date.now();
   }
 
@@ -1016,10 +1180,12 @@ export class GameManager {
     game.currentQuestionIsBattle = true;
     game.currentQuestionIsTiebreaker = true;
     game.currentQuestionScored = false;
+    game.lastClosedReason = null;
     game.answersByTeam.clear();
     game.lastQuestionResults = null;
     game.lastRevealedQuestion = null;
     game.phase = 'BATTLE_QUESTION_ACTIVE';
+    this.scheduleQuestionTimer(game);
     game.updatedAt = Date.now();
   }
 
@@ -1134,6 +1300,8 @@ export class GameManager {
   public finishGame(code: string, masterToken: string): void {
     const game = this.requireGame(code);
     this.assertMaster(game, masterToken);
+    this.clearGameTimers(game.code);
+    game.currentQuestionEndsAt = null;
     this.refreshRanks(game);
     game.registrationOpen = false;
     game.phase = 'PODIUM';
@@ -1144,6 +1312,8 @@ export class GameManager {
   public showFinalLeaderboard(code: string, masterToken: string): void {
     const game = this.requireGame(code);
     this.assertMaster(game, masterToken);
+    this.clearGameTimers(game.code);
+    game.currentQuestionEndsAt = null;
     this.refreshRanks(game);
     game.phase = 'FINAL_LEADERBOARD';
     game.updatedAt = Date.now();
@@ -1190,6 +1360,7 @@ export class GameManager {
     const socketIds = Array.from(game.teams.values())
       .map((t) => t.socketId)
       .filter((id): id is string => Boolean(id));
+    this.clearGameTimers(game.code);
     this.games.delete(game.code);
     return socketIds;
   }
@@ -1200,6 +1371,7 @@ export class GameManager {
     let removed = 0;
     for (const [code, game] of this.games.entries()) {
       if (now - game.updatedAt > maxIdleMs) {
+        this.clearGameTimers(code);
         this.games.delete(code);
         removed += 1;
       }

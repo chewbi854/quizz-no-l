@@ -63,6 +63,12 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
     }
   }
 
+  manager.setAutoTransitionHandler((code) => {
+    if (manager.hasGame(code)) {
+      emitGameUpdate(code);
+    }
+  });
+
   io.on('connection', (socket: Socket) => {
     const clientKey = getClientIpKey(socket);
 

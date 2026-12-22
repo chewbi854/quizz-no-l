@@ -6,6 +6,8 @@ export const DEFAULT_BATTLE_QUESTIONS = 2;
 export const DEFAULT_BATTLE_BONUS = 300;
 export const DEFAULT_PREDICTION_BONUS = 100;
 export const DEFAULT_QUESTIONS_PER_THEME = 4;
+export const DEFAULT_QUESTION_TIMER_SECONDS = 30;
+export const QUESTION_TIMER_OPTIONS = [0, 15, 20, 30, 45, 60] as const;
 
 export const DIFFICULTY_POINTS = {
   facile: 100,
