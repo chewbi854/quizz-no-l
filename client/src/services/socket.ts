@@ -9,6 +9,7 @@ function isValidServerUrl(raw: string): string | null {
     const host = parsed.hostname;
     if (!host) return null;
     if (host !== 'localhost' && !host.includes('.')) return null;
+    if (/^0\.\d+\.\d+\.\d+$/.test(host)) return null;
     return raw.replace(/\/+$/, '');
   } catch {
     return null;

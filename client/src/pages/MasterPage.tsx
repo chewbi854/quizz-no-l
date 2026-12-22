@@ -46,6 +46,7 @@ import {
   loadMasterSession,
   loadPublicAppUrl,
   normalizePublicBaseUrl,
+  resolveShareBaseUrl,
   saveMasterSession,
   savePublicAppUrl,
 } from '../utils/storage.ts';
@@ -240,11 +241,11 @@ export const MasterPage: React.FC<MasterPageProps> = ({
   };
 
   const browserOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const isPreviewHost = browserOrigin ? isAiStudioPreviewOrigin(browserOrigin) : false;
-  const shareBaseUrl =
-    customPublicUrl ||
-    envPublicUrl ||
-    (browserOrigin && !isPreviewHost ? browserOrigin : '');
+  const shareBaseUrl = resolveShareBaseUrl({
+    browserOrigin,
+    customPublicUrl,
+    envPublicUrl: envPublicUrl || '',
+  });
   const inviteUrl = game && shareBaseUrl ? `${shareBaseUrl}/inviter?code=${game.code}` : '';
 
   const handleSavePublicUrl = (e: React.FormEvent) => {
@@ -260,7 +261,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
     }
     const normalized = normalizePublicBaseUrl(cleaned);
     if (!normalized) {
-      setPublicUrlError('Entrez une URL valide (ex : https://mon-quiz-battle.netlify.app).');
+      setPublicUrlError('Entrez un vrai domaine valide (ex : https://quizz-noell.netlify.app), pas un nombre ou une IP.');
       return;
     }
     if (isAiStudioPreviewOrigin(normalized)) {
