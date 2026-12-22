@@ -54,9 +54,11 @@ export interface PublicTeam {
   ready: boolean;
   connected: boolean;
   score: number;
+  previousScore: number;
   themeScore: number;
   themeCorrectCount: number;
   themeTotalResponseMs: number;
+  totalResponseMs: number;
   totalCorrectCount: number;
   battleWins: number;
   predictionHits: number;

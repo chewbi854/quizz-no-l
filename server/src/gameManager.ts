@@ -55,9 +55,11 @@ interface InternalTeam {
   ready: boolean;
   connected: boolean;
   score: number;
+  previousScore: number;
   themeScore: number;
   themeCorrectCount: number;
   themeTotalResponseMs: number;
+  totalResponseMs: number;
   totalCorrectCount: number;
   battleWins: number;
   predictionHits: number;
@@ -270,6 +272,7 @@ export class GameManager {
     if (capturePrevious) {
       for (const team of teamList) {
         team.previousRank = team.rank;
+        team.previousScore = team.score;
       }
     }
     const overall = sortTeamsByOverallRank(teamList);
@@ -302,9 +305,11 @@ export class GameManager {
       ready: team.ready,
       connected: team.connected,
       score: team.score,
+      previousScore: team.previousScore,
       themeScore: team.themeScore,
       themeCorrectCount: team.themeCorrectCount,
       themeTotalResponseMs: team.themeTotalResponseMs,
+      totalResponseMs: team.totalResponseMs,
       totalCorrectCount: team.totalCorrectCount,
       battleWins: team.battleWins,
       predictionHits: team.predictionHits,
@@ -581,9 +586,11 @@ export class GameManager {
       ready: false,
       connected: true,
       score: 0,
+      previousScore: 0,
       themeScore: 0,
       themeCorrectCount: 0,
       themeTotalResponseMs: 0,
+      totalResponseMs: 0,
       totalCorrectCount: 0,
       battleWins: 0,
       predictionHits: 0,
@@ -906,6 +913,10 @@ export class GameManager {
         {
           speedBonusEnabled: game.settings.speedBonusEnabled,
           isBattle: isBattleReveal,
+          questionDurationMs:
+            game.currentQuestionDurationSeconds > 0
+              ? game.currentQuestionDurationSeconds * 1000
+              : 30_000,
         }
       );
 
@@ -938,11 +949,9 @@ export class GameManager {
             team.themeCorrectCount += 1;
             team.totalCorrectCount += 1;
           }
-          if (res.responseMs !== null) {
-            team.themeTotalResponseMs += res.responseMs;
-          } else {
-            team.themeTotalResponseMs += 60000;
-          }
+          const elapsed = res.responseMs !== null ? res.responseMs : 60000;
+          team.themeTotalResponseMs += elapsed;
+          team.totalResponseMs += elapsed;
         }
       }
 

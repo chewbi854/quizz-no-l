@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   DIFFICULTY_POINTS,
+  MAX_SPEED_BONUS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   SPEED_BONUSES,
@@ -26,6 +27,7 @@ export interface RankableTeam {
   themeScore: number;
   themeCorrectCount: number;
   themeTotalResponseMs: number;
+  totalResponseMs?: number;
   totalCorrectCount: number;
   joinedAt: number;
 }
@@ -75,15 +77,20 @@ export function getSpeedBonus(speedRankZeroBased: number, speedBonusEnabled: boo
 
 /**
  * Computes authoritative question results from server-recorded submissions.
- * Guarantees each team receives at most one result and sorts speed bonuses by server receivedAt timestamp.
+ * Guarantees each team receives at most one result and enforces strictly decreasing speed bonuses
+ * ordered by server arrival timestamp so faster correct answers always earn strictly more points.
  */
 export function scoreQuestion(
   question: QuestionData,
   teams: Array<{ id: string; name: string }>,
   answersByTeam: Map<string, SubmittedAnswer>,
-  options: { speedBonusEnabled: boolean; isBattle: boolean }
+  options: { speedBonusEnabled: boolean; isBattle: boolean; questionDurationMs?: number }
 ): TeamQuestionResult[] {
   const baseValue = options.isBattle ? 0 : getBasePoints(question.difficulty);
+  const durationMs =
+    options.questionDurationMs && options.questionDurationMs > 0
+      ? options.questionDurationMs
+      : 30_000;
 
   // Order correct submissions strictly by server arrival timestamp (then responseMs, then teamId for determinism)
   const correctOrdered = Array.from(answersByTeam.values())
@@ -91,8 +98,26 @@ export function scoreQuestion(
     .sort((a, b) => a.receivedAt - b.receivedAt || a.responseMs - b.responseMs || a.teamId.localeCompare(b.teamId));
 
   const speedRankMap = new Map<string, number>();
+  const speedBonusMap = new Map<string, number>();
+  const maxBonus = Math.max(MAX_SPEED_BONUS, correctOrdered.length);
+  let prevAwarded = Infinity;
+
   correctOrdered.forEach((ans, idx) => {
     speedRankMap.set(ans.teamId, idx);
+    if (options.isBattle || !options.speedBonusEnabled) {
+      speedBonusMap.set(ans.teamId, 0);
+      return;
+    }
+    const clampedMs = Math.max(0, ans.responseMs);
+    const ratio = Math.max(0, 1 - clampedMs / durationMs);
+    const rawBonus = Math.round(maxBonus * ratio);
+    const minFloor = Math.max(0, correctOrdered.length - 1 - idx);
+    let awarded = Math.max(minFloor, rawBonus);
+    if (idx > 0 && awarded >= prevAwarded) {
+      awarded = prevAwarded - 1;
+    }
+    prevAwarded = awarded;
+    speedBonusMap.set(ans.teamId, awarded);
   });
 
   return teams.map((team) => {
@@ -127,9 +152,7 @@ export function scoreQuestion(
     }
 
     const rankZeroBased = speedRankMap.get(team.id) ?? -1;
-    const speedBonus = options.isBattle
-      ? 0
-      : getSpeedBonus(rankZeroBased, options.speedBonusEnabled);
+    const speedBonus = speedBonusMap.get(team.id) ?? 0;
 
     return {
       teamId: team.id,
@@ -150,6 +173,7 @@ export function sortTeamsByOverallRank<T extends RankableTeam>(teams: T[]): T[] 
     (a, b) =>
       b.score - a.score ||
       b.totalCorrectCount - a.totalCorrectCount ||
+      (a.totalResponseMs ?? 0) - (b.totalResponseMs ?? 0) ||
       a.joinedAt - b.joinedAt ||
       a.name.localeCompare(b.name, 'fr')
   );

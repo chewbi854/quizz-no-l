@@ -34,6 +34,7 @@ import type {
 import { AvatarSvg } from '../components/avatar/AvatarSvg.tsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.tsx';
 import { ThemeIcon } from '../components/common/ThemeIcon.tsx';
+import { AnimatedTopFourLeaderboard } from '../components/game/AnimatedTopFourLeaderboard.tsx';
 import { BattleVersusCard } from '../components/game/BattleVersusCard.tsx';
 import { LeaderboardView } from '../components/game/LeaderboardView.tsx';
 import { PodiumView } from '../components/game/PodiumView.tsx';
@@ -875,7 +876,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                         }
                         className="w-5 h-5 accent-[#24C8B5]"
                       />
-                      Activer le bonus de rapidité (+50 / +40 / +30 / +20 / +10 pts)
+                      Activer le bonus de rapidité (jusqu’à +100 pts, départage garanti sans égalité)
                     </label>
 
                     <div className="space-y-2.5">
@@ -1158,11 +1159,11 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               )}
 
               {!revealedQ.isBattle && (
-                <LeaderboardView
+                <AnimatedTopFourLeaderboard
+                  key={`top4-${revealedQ.id}`}
                   teams={game.teams}
-                  mode="overall"
-                  compact
-                  title="Classement général en direct"
+                  reducedMotion={reducedMotion}
+                  title="Top 4 en direct"
                 />
               )}
 

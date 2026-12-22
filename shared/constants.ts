@@ -24,6 +24,7 @@ export const DIFFICULTY_LABELS = {
 } as const;
 
 export const SPEED_BONUSES = [50, 40, 30, 20, 10] as const;
+export const MAX_SPEED_BONUS = 100;
 
 export const ANSWER_LETTERS = ['A', 'B', 'C', 'D'] as const;
 

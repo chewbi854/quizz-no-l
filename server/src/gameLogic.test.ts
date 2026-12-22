@@ -8,6 +8,7 @@ import {
   generateRoomCode,
   scoreQuestion,
   selectBattleFinalists,
+  sortTeamsByOverallRank,
 } from './gameLogic.ts';
 import { QUESTION_BANK } from './questionBank.ts';
 
@@ -22,7 +23,7 @@ test('generateRoomCode produces unique 6-char unambiguous codes', () => {
   }
 });
 
-test('scoreQuestion awards base + speed bonus once ordered by server timestamp', () => {
+test('scoreQuestion awards base + continuous strictly decreasing speed bonus ordered by server timestamp', () => {
   const q = QUESTION_BANK[0];
   const teams = [
     { id: 't1', name: 'Alpha' },
@@ -30,23 +31,73 @@ test('scoreQuestion awards base + speed bonus once ordered by server timestamp',
     { id: 't3', name: 'Gamma' },
   ];
   const answers = new Map([
-    ['t2', { teamId: 't2', teamName: 'Beta', selectedIndex: q.correctIndex, receivedAt: 1000, responseMs: 500 }],
-    ['t1', { teamId: 't1', teamName: 'Alpha', selectedIndex: q.correctIndex, receivedAt: 1200, responseMs: 700 }],
+    ['t2', { teamId: 't2', teamName: 'Beta', selectedIndex: q.correctIndex, receivedAt: 1000, responseMs: 3000 }],
+    ['t1', { teamId: 't1', teamName: 'Alpha', selectedIndex: q.correctIndex, receivedAt: 1200, responseMs: 9000 }],
     ['t3', { teamId: 't3', teamName: 'Gamma', selectedIndex: (q.correctIndex + 1) % 4, receivedAt: 900, responseMs: 400 }],
   ]);
 
-  const results = scoreQuestion(q, teams, answers, { speedBonusEnabled: true, isBattle: false });
+  const results = scoreQuestion(q, teams, answers, {
+    speedBonusEnabled: true,
+    isBattle: false,
+    questionDurationMs: 30_000,
+  });
   const r1 = results.find((r) => r.teamId === 't1')!;
   const r2 = results.find((r) => r.teamId === 't2')!;
   const r3 = results.find((r) => r.teamId === 't3')!;
 
   assert.equal(r2.basePoints, 100);
-  assert.equal(r2.speedBonus, 50);
-  assert.equal(r2.totalEarned, 150);
-  assert.equal(r1.speedBonus, 40);
-  assert.equal(r1.totalEarned, 140);
+  assert.equal(r2.speedBonus, 90);
+  assert.equal(r2.totalEarned, 190);
+  assert.equal(r1.speedBonus, 70);
+  assert.equal(r1.totalEarned, 170);
+  assert.ok(r2.totalEarned > r1.totalEarned);
   assert.equal(r3.totalEarned, 0);
   assert.equal(r3.isCorrect, false);
+});
+
+test('scoreQuestion guarantees zero ties even when 8 correct teams arrive at the exact same millisecond', () => {
+  const q = QUESTION_BANK[0];
+  const teams = Array.from({ length: 8 }, (_, idx) => ({
+    id: `t${idx + 1}`,
+    name: `Équipe ${idx + 1}`,
+  }));
+  const answers = new Map(
+    teams.map((t) => [
+      t.id,
+      {
+        teamId: t.id,
+        teamName: t.name,
+        selectedIndex: q.correctIndex,
+        receivedAt: 5000,
+        responseMs: 2500,
+      },
+    ])
+  );
+
+  const results = scoreQuestion(q, teams, answers, {
+    speedBonusEnabled: true,
+    isBattle: false,
+    questionDurationMs: 30_000,
+  });
+  const earned = results.map((r) => r.totalEarned);
+  assert.equal(new Set(earned).size, 8);
+  const sortedBySpeed = [...results].sort((a, b) => (a.speedRank ?? 99) - (b.speedRank ?? 99));
+  for (let i = 1; i < sortedBySpeed.length; i += 1) {
+    assert.ok(sortedBySpeed[i - 1].speedBonus > sortedBySpeed[i].speedBonus);
+    assert.ok(sortedBySpeed[i].speedBonus >= 0);
+  }
+});
+
+test('sortTeamsByOverallRank breaks equal scores by correct count then cumulative responseMs', () => {
+  const ranked = sortTeamsByOverallRank([
+    { id: 'slow', name: 'Slow', score: 300, themeScore: 300, themeCorrectCount: 2, themeTotalResponseMs: 6000, totalResponseMs: 6000, totalCorrectCount: 2, joinedAt: 1 },
+    { id: 'fast', name: 'Fast', score: 300, themeScore: 300, themeCorrectCount: 2, themeTotalResponseMs: 2800, totalResponseMs: 2800, totalCorrectCount: 2, joinedAt: 2 },
+    { id: 'more', name: 'More', score: 300, themeScore: 300, themeCorrectCount: 3, themeTotalResponseMs: 9000, totalResponseMs: 9000, totalCorrectCount: 3, joinedAt: 3 },
+  ]);
+  assert.deepEqual(
+    ranked.map((t) => t.id),
+    ['more', 'fast', 'slow']
+  );
 });
 
 test('scoreQuestion respects speedBonusEnabled = false', () => {

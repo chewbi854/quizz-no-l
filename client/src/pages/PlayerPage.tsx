@@ -22,6 +22,7 @@ import type { AvatarConfig, ClanConfig, PublicGameState } from '../../../shared/
 import { AvatarEditor } from '../components/avatar/AvatarEditor.tsx';
 import { AvatarSvg } from '../components/avatar/AvatarSvg.tsx';
 import { ThemeIcon } from '../components/common/ThemeIcon.tsx';
+import { AnimatedTopFourLeaderboard } from '../components/game/AnimatedTopFourLeaderboard.tsx';
 import { BattleVersusCard } from '../components/game/BattleVersusCard.tsx';
 import { KahootRankCard } from '../components/game/KahootRankCard.tsx';
 import { LeaderboardView } from '../components/game/LeaderboardView.tsx';
@@ -798,12 +799,12 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
           </div>
 
           {!revealedQ.isBattle && (
-            <LeaderboardView
+            <AnimatedTopFourLeaderboard
+              key={`top4-${revealedQ.id}`}
               teams={gameState.teams}
-              mode="overall"
               highlightTeamId={session.teamId}
-              compact
-              title="Classement après cette question"
+              reducedMotion={reducedMotion}
+              title="Top 4 après cette question"
             />
           )}
         </div>
