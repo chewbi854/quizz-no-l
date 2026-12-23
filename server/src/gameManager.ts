@@ -136,6 +136,9 @@ interface InternalGame {
   updatedAt: number;
 }
 
+// Délai laissé pour revenir après une coupure ou un téléphone en veille.
+const EMPTY_GAME_GRACE_MS = 30 * 60 * 1000;
+
 export class GameError extends Error {
   public readonly code: string;
   constructor(code: string, message: string) {
@@ -184,6 +187,7 @@ interface SerializedGame {
 
 export class GameManager {
   private games = new Map<string, InternalGame>();
+  private emptySince = new Map<string, number>();
   private availableThemes = getAvailableThemes();
   private questionTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private autoRevealTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1870,7 +1874,17 @@ export class GameManager {
     const now = Date.now();
     let removed = 0;
     for (const [code, game] of this.games.entries()) {
-      if (now - game.updatedAt > maxIdleMs) {
+      // Partie abandonnée : plus aucun écran, télécommande ni équipe connectés.
+      const someoneConnected =
+        game.displaySocketIds.size > 0 ||
+        game.remoteSocketIds.size > 0 ||
+        Array.from(game.teams.values()).some((team) => team.socketId !== null);
+      if (someoneConnected) this.emptySince.delete(code);
+      else if (!this.emptySince.has(code)) this.emptySince.set(code, now);
+      const abandoned = now - (this.emptySince.get(code) ?? now) >= EMPTY_GAME_GRACE_MS;
+
+      if (abandoned || now - game.updatedAt > maxIdleMs) {
+        this.emptySince.delete(code);
         this.clearGameTimers(code);
         this.games.delete(code);
         removed += 1;
