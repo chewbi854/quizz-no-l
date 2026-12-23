@@ -325,7 +325,7 @@ export function computeSpecialAwards(teams: AwardCandidateTeam[]): SpecialAward[
 /**
  * Selects up to `count` unused questions for a theme ordered progressively from facile -> expert.
  */
-export function pickThemeQuestions(
+function rawPickThemeQuestions(
   pool: QuestionData[],
   usedIds: Set<string>,
   count: number
@@ -383,7 +383,7 @@ export function pickThemeQuestions(
  * Selects up to `count` unused questions for Battle duels and tiebreakers,
  * drawing randomly strictly from hardest tiers first: expert -> difficile -> moyen -> facile.
  */
-export function pickBattleQuestions(
+function rawPickBattleQuestions(
   pool: QuestionData[],
   usedIds: Set<string>,
   count: number
@@ -419,4 +419,45 @@ export function pickBattleQuestions(
   }
 
   return picked;
+}
+
+export function pickThemeQuestions(pool: QuestionData[], usedIds: Set<string>, count: number): QuestionData[] {
+  return varyFamilies(rawPickThemeQuestions(pool, usedIds, count), pool, usedIds);
+}
+
+export function pickBattleQuestions(pool: QuestionData[], usedIds: Set<string>, count: number): QuestionData[] {
+  return varyFamilies(rawPickBattleQuestions(pool, usedIds, count), pool, usedIds);
+}
+
+/** « Famille » d’une question : deux questions de même famille se ressemblent trop. */
+export function questionFamily(prompt: string): string {
+  const text = prompt.toLowerCase();
+  if (/chef-lieu|préfecture|département/.test(text)) return 'departement';
+  if (/capitale/.test(text)) return 'capitale';
+  if (/en quelle année/.test(text)) return 'annee';
+  return text.split(/\s+/).slice(0, 3).join(' ');
+}
+
+/** Remplace les doublons de famille par une question de même difficulté, au hasard. */
+function varyFamilies(picked: QuestionData[], pool: QuestionData[], usedIds: Set<string>): QuestionData[] {
+  const families = new Set<string>();
+  const ids = new Set(picked.map((q) => q.id));
+  return picked.map((question) => {
+    let chosen = question;
+    if (families.has(questionFamily(question.prompt))) {
+      const others = pool.filter(
+        (q) =>
+          q.difficulty === question.difficulty &&
+          !usedIds.has(q.id) &&
+          !ids.has(q.id) &&
+          !families.has(questionFamily(q.prompt))
+      );
+      if (others.length > 0) {
+        chosen = others[crypto.randomInt(others.length)];
+        ids.add(chosen.id);
+      }
+    }
+    families.add(questionFamily(chosen.prompt));
+    return chosen;
+  });
 }
