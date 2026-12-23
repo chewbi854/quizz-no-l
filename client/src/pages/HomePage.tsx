@@ -10,11 +10,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
     <main className="mx-auto max-w-3xl min-h-[calc(100vh-56px)] px-4 sm:px-6 flex flex-col items-center justify-center text-center py-12">
       <div className="space-y-8 anim-fade-up w-full">
         <div className="space-y-4">
-          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#FAF7F0] leading-[1.05]">
+          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#F8FAFC] leading-[1.05]">
             Faites briller votre famille dans{' '}
-            <span className="text-[#E8A838]">Quiz Battle</span>
+            <span className="text-[#F5B82E]">Quiz Battle</span>
           </h1>
-          <p className="text-lg sm:text-xl text-[#B7C2BC] max-w-xl mx-auto leading-relaxed">
+          <p className="text-lg sm:text-xl text-[#B8C7E0] max-w-xl mx-auto leading-relaxed">
             Créez votre équipe, répondez depuis votre téléphone, tentez vos pronostics et remportez les Battles.
           </p>
         </div>
@@ -23,7 +23,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('/inviter')}
-            className="min-h-[58px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-lg hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap"
+            className="min-h-[58px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-lg hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap"
           >
             <Smartphone className="w-5 h-5" />
             Rejoindre une partie
@@ -32,7 +32,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('/maitre?create=1')}
-            className="min-h-[58px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-[#1D2F28] border border-[#FAF7F0]/22 text-[#FAF7F0] font-display font-bold text-lg hover:bg-[#253B33] active:scale-[0.98] transition whitespace-nowrap"
+            className="min-h-[58px] inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-[#16294F] border border-[#F8FAFC]/22 text-[#F8FAFC] font-display font-bold text-lg hover:bg-[#1E3563] active:scale-[0.98] transition whitespace-nowrap"
           >
             <Tv className="w-5 h-5" />
             Créer une partie

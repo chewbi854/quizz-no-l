@@ -94,25 +94,25 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
   const isWarning = hasTimer && !paused && secondsLeft > 5 && secondsLeft <= 10;
 
   const barColor = paused
-    ? 'bg-[#E8A838]'
+    ? 'bg-[#F5B82E]'
     : isCritical
-      ? 'bg-[#D14B4B]'
+      ? 'bg-[#E1495E]'
       : isWarning
-        ? 'bg-[#E8A838]'
-        : 'bg-[#2E9E75]';
+        ? 'bg-[#F5B82E]'
+        : 'bg-[#10B981]';
 
-  const textPrimary = variant === 'light' ? 'text-[#1C1917]' : 'text-[#FAF7F0]';
-  const textMuted = variant === 'light' ? 'text-[#57534E]' : 'text-[#B7C2BC]';
-  const trackBg = variant === 'light' ? 'bg-[#E7E0D3]' : 'bg-[#FAF7F0]/12';
+  const textPrimary = variant === 'light' ? 'text-[#1C1917]' : 'text-[#F8FAFC]';
+  const textMuted = variant === 'light' ? 'text-[#57534E]' : 'text-[#B8C7E0]';
+  const trackBg = variant === 'light' ? 'bg-[#E7E0D3]' : 'bg-[#F8FAFC]/12';
   const timerBadgeClass = paused
-    ? 'bg-[#E8A838] text-[#14221D]'
+    ? 'bg-[#F5B82E] text-[#0F1E3A]'
     : isCritical
-      ? 'bg-[#D14B4B] text-[#FAF7F0]'
+      ? 'bg-[#E1495E] text-[#F8FAFC]'
       : isWarning
-        ? 'bg-[#E8A838] text-[#14221D]'
+        ? 'bg-[#F5B82E] text-[#0F1E3A]'
         : variant === 'light'
-          ? 'bg-[#14221D] text-[#FAF7F0]'
-          : 'bg-[#2E9E75] text-[#0F1A16]';
+          ? 'bg-[#0F1E3A] text-[#F8FAFC]'
+          : 'bg-[#10B981] text-[#0B1426]';
 
   const remainingLabel =
     expectedCount === 0
@@ -130,10 +130,10 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
           <Users
             className={`w-4 h-4 shrink-0 ${
               remainingCount === 0
-                ? 'text-[#2E9E75]'
+                ? 'text-[#10B981]'
                 : variant === 'light'
-                  ? 'text-[#14221D]'
-                  : 'text-[#E8A838]'
+                  ? 'text-[#0F1E3A]'
+                  : 'text-[#F5B82E]'
             }`}
           />
           <span>{remainingLabel}</span>
@@ -153,7 +153,7 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
             <span>{paused ? `PAUSE · ${secondsLeft}s` : `${secondsLeft}s`}</span>
           </div>
         ) : paused ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8A838] text-[#14221D] font-mono text-xs font-extrabold">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F5B82E] text-[#0F1E3A] font-mono text-xs font-extrabold">
             <Pause className="w-3.5 h-3.5" />
             PAUSE
           </span>

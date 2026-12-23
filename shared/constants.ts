@@ -40,25 +40,25 @@ export const MAX_SPEED_BONUS = 100;
 export const ANSWER_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 export const ANSWER_CHOICE_STYLES = [
-  { letter: 'A', bg: '#2C5FA8', text: '#FAF7F0', badgeBg: '#FAF7F0', badgeText: '#1F4478', border: '#234C87' },
-  { letter: 'B', bg: '#D98A1C', text: '#1A140B', badgeBg: '#1A140B', badgeText: '#FAF7F0', border: '#B27014' },
-  { letter: 'C', bg: '#B83B66', text: '#FAF7F0', badgeBg: '#FAF7F0', badgeText: '#8A284B', border: '#942C51' },
-  { letter: 'D', bg: '#1F8A70', text: '#FAF7F0', badgeBg: '#FAF7F0', badgeText: '#155E4C', border: '#176B57' },
+  { letter: 'A', bg: '#2563EB', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#1D4ED8', border: '#1D4ED8' },
+  { letter: 'B', bg: '#F59E0B', text: '#0B1426', badgeBg: '#0B1426', badgeText: '#F8FAFC', border: '#D97706' },
+  { letter: 'C', bg: '#C81E4B', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#9F1239', border: '#9F1239' },
+  { letter: 'D', bg: '#047857', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#065F46', border: '#065F46' },
 ] as const;
 
 export const CLAN_COLORS = [
-  { id: 'or', label: 'Or bruni', hex: '#E8A838' },
-  { id: 'terracotta', label: 'Terracotta', hex: '#D14B4B' },
-  { id: 'cobalt', label: 'Cobalt', hex: '#2C5FA8' },
-  { id: 'sauge', label: 'Sauge', hex: '#2E9E75' },
-  { id: 'baie', label: 'Baie', hex: '#B83B66' },
-  { id: 'ambre', label: 'Ambre', hex: '#D98A1C' },
-  { id: 'foret', label: 'Forêt', hex: '#1F8A70' },
-  { id: 'brique', label: 'Brique', hex: '#A94438' },
-  { id: 'ardoise', label: 'Ardoise', hex: '#4A6FA5' },
-  { id: 'cuivre', label: 'Cuivre', hex: '#C26D3A' },
-  { id: 'pin', label: 'Vert pin', hex: '#3D7A5A' },
-  { id: 'figue', label: 'Figue', hex: '#7A4365' },
+  { id: 'or', label: 'Or studio', hex: '#F5B82E' },
+  { id: 'corail', label: 'Corail', hex: '#E1495E' },
+  { id: 'cobalt', label: 'Cobalt', hex: '#2563EB' },
+  { id: 'emeraude', label: 'Émeraude', hex: '#10B981' },
+  { id: 'rubis', label: 'Rubis', hex: '#C81E4B' },
+  { id: 'ambre', label: 'Ambre', hex: '#F59E0B' },
+  { id: 'ocean', label: 'Océan', hex: '#0284C7' },
+  { id: 'mandarine', label: 'Mandarine', hex: '#EA580C' },
+  { id: 'indigo', label: 'Indigo', hex: '#4F46E5' },
+  { id: 'turquoise', label: 'Turquoise', hex: '#0D9488' },
+  { id: 'menthe', label: 'Menthe', hex: '#047857' },
+  { id: 'prune', label: 'Prune', hex: '#9333EA' },
 ] as const;
 
 export const CLAN_EMBLEMS = [

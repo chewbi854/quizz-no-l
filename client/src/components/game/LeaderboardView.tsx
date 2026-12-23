@@ -25,7 +25,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   if (ordered.length === 0) {
     return (
-      <div className="rounded-2xl bg-[#1D2F28] p-6 text-center text-[#B7C2BC] border border-[#FAF7F0]/12">
+      <div className="rounded-2xl bg-[#16294F] p-6 text-center text-[#B8C7E0] border border-[#F8FAFC]/12">
         Aucune équipe inscrite pour le moment.
       </div>
     );
@@ -33,7 +33,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   return (
     <div className="space-y-3">
-      {title && <h3 className="font-display text-xl font-bold text-[#FAF7F0]">{title}</h3>}
+      {title && <h3 className="font-display text-xl font-bold text-[#F8FAFC]">{title}</h3>}
       <ul className="space-y-2">
         {ordered.map((team) => {
           const rank = mode === 'theme' ? team.themeRank : team.rank;
@@ -41,12 +41,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           const delta = mode === 'overall' ? team.previousRank - team.rank : 0;
           const medalColor =
             rank === 1
-              ? 'text-[#E8A838]'
+              ? 'text-[#F5B82E]'
               : rank === 2
                 ? 'text-[#E2E8F0]'
                 : rank === 3
-                  ? 'text-[#D99164]'
-                  : 'text-[#B7C2BC]';
+                  ? 'text-[#F0A06A]'
+                  : 'text-[#B8C7E0]';
 
           return (
             <li
@@ -55,8 +55,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 compact ? 'py-2.5' : 'py-3'
               } border ${
                 isMe
-                  ? 'bg-[#1F3A31] border-[#2E9E75]'
-                  : 'bg-[#1D2F28] border-[#FAF7F0]/10'
+                  ? 'bg-[#133852] border-[#10B981]'
+                  : 'bg-[#16294F] border-[#F8FAFC]/10'
               }`}
             >
               <div className="flex flex-col items-center justify-center w-8 shrink-0">
@@ -66,17 +66,17 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 {mode === 'overall' && team.previousRank > 0 && (
                   <span className="flex items-center text-[11px] font-bold">
                     {delta > 0 ? (
-                      <span className="text-[#2E9E75] inline-flex items-center">
+                      <span className="text-[#10B981] inline-flex items-center">
                         <ArrowUp className="w-3 h-3" />
                         {delta}
                       </span>
                     ) : delta < 0 ? (
-                      <span className="text-[#E07A7A] inline-flex items-center">
+                      <span className="text-[#FB7185] inline-flex items-center">
                         <ArrowDown className="w-3 h-3" />
                         {Math.abs(delta)}
                       </span>
                     ) : (
-                      <Minus className="w-3 h-3 text-[#B7C2BC]/40" />
+                      <Minus className="w-3 h-3 text-[#B8C7E0]/40" />
                     )}
                   </span>
                 )}
@@ -92,26 +92,26 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <p className="font-display font-bold text-[#FAF7F0] truncate text-base sm:text-lg">
+                  <p className="font-display font-bold text-[#F8FAFC] truncate text-base sm:text-lg">
                     {team.name}
                   </p>
-                  {isMe && <span className="text-xs font-sans font-semibold text-[#2E9E75] shrink-0">(Vous)</span>}
+                  {isMe && <span className="text-xs font-sans font-semibold text-[#10B981] shrink-0">(Vous)</span>}
                   {team.currentStreak >= 2 && (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] font-mono font-extrabold text-[#E8A838] shrink-0">
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-mono font-extrabold text-[#F5B82E] shrink-0">
                       <Flame className="w-3 h-3 fill-current" />×{team.currentStreak}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#B7C2BC] truncate">
+                <p className="text-xs text-[#B8C7E0] truncate">
                   <span className="inline-flex items-center gap-1">
-                    <Check className="w-3 h-3 inline text-[#2E9E75]" />
+                    <Check className="w-3 h-3 inline text-[#10B981]" />
                     {mode === 'theme' ? team.themeCorrectCount : team.totalCorrectCount} bonne
                     {(mode === 'theme' ? team.themeCorrectCount : team.totalCorrectCount) > 1 ? 's' : ''}
                   </span>
                   {mode === 'overall' && team.battleWins > 0 && (
                     <>
                       {' · '}
-                      <span className="inline-flex items-center gap-1 text-[#E8A838]">
+                      <span className="inline-flex items-center gap-1 text-[#F5B82E]">
                         <Swords className="w-3 h-3 inline" />
                         {team.battleWins}
                       </span>
@@ -120,26 +120,26 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   {!team.connected && (
                     <>
                       {' · '}
-                      <span className="text-[#E07A7A]">hors ligne</span>
+                      <span className="text-[#FB7185]">hors ligne</span>
                     </>
                   )}
                 </p>
               </div>
 
               <div className="text-right shrink-0">
-                <p className="font-mono text-lg sm:text-xl font-bold text-[#E8A838] tabular-nums">
+                <p className="font-mono text-lg sm:text-xl font-bold text-[#F5B82E] tabular-nums">
                   {mode === 'theme' ? team.themeScore : team.score}
-                  <span className="ml-1 text-xs font-sans font-semibold text-[#B7C2BC]">pts</span>
+                  <span className="ml-1 text-xs font-sans font-semibold text-[#B8C7E0]">pts</span>
                 </p>
                 {mode === 'theme' && (
-                  <p className="text-xs text-[#B7C2BC] tabular-nums">
+                  <p className="text-xs text-[#B8C7E0] tabular-nums">
                     Total : {team.score}
                   </p>
                 )}
               </div>
 
               {rank === 1 && !compact && (
-                <Trophy className="hidden sm:block w-5 h-5 text-[#E8A838] shrink-0" aria-hidden="true" />
+                <Trophy className="hidden sm:block w-5 h-5 text-[#F5B82E] shrink-0" aria-hidden="true" />
               )}
             </li>
           );

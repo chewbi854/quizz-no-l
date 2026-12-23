@@ -88,8 +88,8 @@ const DoublePointsToggle: React.FC<{
     onClick={onToggle}
     className={`w-full min-h-[48px] px-4 py-2.5 rounded-xl font-display font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition active:scale-[0.98] border ${
       enabled
-        ? 'bg-[#E8A838] border-[#FAF7F0] text-[#14221D]'
-        : 'bg-[#14221D] border-[#E8A838]/60 text-[#E8A838] hover:bg-[#253B33]'
+        ? 'bg-[#F5B82E] border-[#F8FAFC] text-[#0F1E3A]'
+        : 'bg-[#0F1E3A] border-[#F5B82E]/60 text-[#F5B82E] hover:bg-[#1E3563]'
     }`}
   >
     <Zap className="w-4 h-4 shrink-0" />
@@ -381,8 +381,8 @@ export const RemotePage: React.FC<RemotePageProps> = ({
   if (connecting) {
     return (
       <main className="mx-auto max-w-md px-4 py-20 text-center space-y-2">
-        <p className="font-display text-2xl font-bold text-[#FAF7F0]">Connexion télécommande…</p>
-        <p className="text-sm text-[#B7C2BC]">Synchronisation avec l’écran principal.</p>
+        <p className="font-display text-2xl font-bold text-[#F8FAFC]">Connexion télécommande…</p>
+        <p className="text-sm text-[#B8C7E0]">Synchronisation avec l’écran principal.</p>
       </main>
     );
   }
@@ -391,23 +391,23 @@ export const RemotePage: React.FC<RemotePageProps> = ({
     return (
       <main className="mx-auto max-w-md px-4 py-12 space-y-6">
         <div className="text-center space-y-2">
-          <Smartphone className="w-10 h-10 text-[#E8A838] mx-auto" />
-          <h1 className="font-display text-3xl font-extrabold text-[#FAF7F0]">Télécommande</h1>
-          <p className="text-sm text-[#B7C2BC]">
+          <Smartphone className="w-10 h-10 text-[#F5B82E] mx-auto" />
+          <h1 className="font-display text-3xl font-extrabold text-[#F8FAFC]">Télécommande</h1>
+          <p className="text-sm text-[#B8C7E0]">
             Scannez le QR code « Télécommande » affiché sur votre PC.
           </p>
         </div>
 
         {error && (
-          <div role="alert" className="rounded-xl bg-[#362022] border border-[#D14B4B] p-3.5 text-sm text-[#FAF7F0] flex items-start gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0 text-[#E07A7A] mt-0.5" />
+          <div role="alert" className="rounded-xl bg-[#3A1926] border border-[#E1495E] p-3.5 text-sm text-[#F8FAFC] flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 text-[#FB7185] mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleManualPair} className="rounded-2xl bg-[#1D2F28] p-5 border border-[#FAF7F0]/14 space-y-4">
+        <form onSubmit={handleManualPair} className="rounded-2xl bg-[#16294F] p-5 border border-[#F8FAFC]/14 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="rc-code" className="block text-xs font-semibold text-[#B7C2BC]">
+            <label htmlFor="rc-code" className="block text-xs font-semibold text-[#B8C7E0]">
               Code de partie
             </label>
             <input
@@ -417,11 +417,11 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
               placeholder="ABC234"
-              className="w-full h-12 px-4 rounded-xl bg-[#14221D] border border-[#FAF7F0]/18 text-[#FAF7F0] font-mono text-lg tracking-widest outline-none focus:border-[#E8A838]"
+              className="w-full h-12 px-4 rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/18 text-[#F8FAFC] font-mono text-lg tracking-widest outline-none focus:border-[#F5B82E]"
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="rc-key" className="block text-xs font-semibold text-[#B7C2BC]">
+            <label htmlFor="rc-key" className="block text-xs font-semibold text-[#B8C7E0]">
               Clé de télécommande
             </label>
             <input
@@ -430,13 +430,13 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               value={manualKey}
               onChange={(e) => setManualKey(e.target.value)}
               placeholder="Clé du QR code"
-              className="w-full h-12 px-4 rounded-xl bg-[#14221D] border border-[#FAF7F0]/18 text-[#FAF7F0] text-sm outline-none focus:border-[#E8A838]"
+              className="w-full h-12 px-4 rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/18 text-[#F8FAFC] text-sm outline-none focus:border-[#F5B82E]"
             />
           </div>
           <button
             type="submit"
             disabled={busy}
-            className="w-full min-h-[52px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-base hover:brightness-105 disabled:opacity-50 transition"
+            className="w-full min-h-[52px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-base hover:brightness-105 disabled:opacity-50 transition"
           >
             {busy ? 'Connexion…' : 'Connecter la télécommande'}
           </button>
@@ -472,13 +472,13 @@ export const RemotePage: React.FC<RemotePageProps> = ({
   return (
     <main className="mx-auto max-w-lg px-4 py-3.5 pb-14 space-y-3.5">
       {/* Compact status strip */}
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-[#1D2F28] px-3.5 py-2.5 border border-[#FAF7F0]/12">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-[#16294F] px-3.5 py-2.5 border border-[#F8FAFC]/12">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-[#E8A838] truncate">
+          <p className="text-[11px] font-semibold text-[#F5B82E] truncate">
             {PHASE_LABELS[phase] || phase}
             {game.paused ? ' · EN PAUSE' : ''}
           </p>
-          <p className="font-mono text-2xl font-extrabold text-[#FAF7F0] tracking-[0.16em] leading-tight">
+          <p className="font-mono text-2xl font-extrabold text-[#F8FAFC] tracking-[0.16em] leading-tight">
             {game.code}
           </p>
         </div>
@@ -486,16 +486,16 @@ export const RemotePage: React.FC<RemotePageProps> = ({
           <button
             type="button"
             onClick={handleCopyInvite}
-            className="min-h-[40px] px-3 rounded-lg bg-[#253B33] border border-[#FAF7F0]/12 text-[#FAF7F0] text-xs font-bold inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3 rounded-lg bg-[#1E3563] border border-[#F8FAFC]/12 text-[#F8FAFC] text-xs font-bold inline-flex items-center gap-1.5"
             aria-label="Copier le lien joueurs"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-[#2E9E75]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
             Lien
           </button>
           <button
             type="button"
             onClick={() => setConfirmCloseOpen(true)}
-            className="min-h-[40px] px-3 rounded-lg bg-[#362022] border border-[#D14B4B]/60 text-[#F29C9C] text-xs font-bold"
+            className="min-h-[40px] px-3 rounded-lg bg-[#3A1926] border border-[#E1495E]/60 text-[#F29C9C] text-xs font-bold"
           >
             Fermer
           </button>
@@ -503,28 +503,28 @@ export const RemotePage: React.FC<RemotePageProps> = ({
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-[#1A352B] border border-[#2E9E75] px-3.5 py-2 text-xs font-semibold text-[#FAF7F0] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-[#2E9E75] shrink-0" />
+        <div className="rounded-xl bg-[#1A352B] border border-[#10B981] px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
           <span>{toast}</span>
         </div>
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl bg-[#362022] border border-[#D14B4B] px-3.5 py-2.5 text-xs text-[#FAF7F0] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-[#E07A7A] shrink-0" />
+        <div role="alert" className="rounded-xl bg-[#3A1926] border border-[#E1495E] px-3.5 py-2.5 text-xs text-[#F8FAFC] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-[#FB7185] shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* === PRIMARY THUMB ACTION === */}
-      <div className="rounded-2xl bg-[#1D2F28] p-4 border border-[#FAF7F0]/16 space-y-2.5">
+      <div className="rounded-2xl bg-[#16294F] p-4 border border-[#F8FAFC]/16 space-y-2.5">
         {phase === 'LOBBY' && (
           <>
-            <div className="flex items-center justify-between text-xs text-[#B7C2BC]">
-              <span className="font-bold text-[#FAF7F0]">
+            <div className="flex items-center justify-between text-xs text-[#B8C7E0]">
+              <span className="font-bold text-[#F8FAFC]">
                 {game.teams.length} équipe{game.teams.length > 1 ? 's' : ''}
               </span>
-              <span className="tabular-nums text-[#E8A838] font-semibold">
+              <span className="tabular-nums text-[#F5B82E] font-semibold">
                 {autoQCount} questions / thème
               </span>
             </div>
@@ -532,7 +532,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={!canStart || busy}
               onClick={() => void runAction('master:startGame', {}, 'Partie lancée')}
-              className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-40 active:scale-[0.98] transition"
+              className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-40 active:scale-[0.98] transition"
             >
               <Play className="w-5 h-5 fill-current" />
               Lancer la partie
@@ -549,7 +549,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 setShowAnswer(false);
                 void runAction('master:launchQuestion');
               }}
-              className="w-full min-h-[60px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+              className="w-full min-h-[60px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
               <Play className="w-5 h-5 fill-current" />
               {game.nextQuestionDoublePoints ? 'Lancer Q1 (POINTS ×2)' : 'Lancer la question 1'}
@@ -574,7 +574,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void runAction('master:closeAnswers')}
-            className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <Lock className="w-5 h-5" />
             Fermer les réponses
@@ -586,7 +586,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void runAction('master:revealAnswer')}
-            className="w-full min-h-[58px] rounded-xl bg-[#2E9E75] text-[#0F1A16] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            className="w-full min-h-[58px] rounded-xl bg-[#10B981] text-[#0B1426] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <Eye className="w-5 h-5" />
             Révéler la bonne réponse
@@ -607,8 +607,8 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               }
               className={`min-h-[44px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border ${
                 game.paused
-                  ? 'bg-[#2E9E75] border-[#2E9E75] text-[#0F1A16]'
-                  : 'bg-[#14221D] border-[#FAF7F0]/18 text-[#FAF7F0]'
+                  ? 'bg-[#10B981] border-[#10B981] text-[#0B1426]'
+                  : 'bg-[#0F1E3A] border-[#F8FAFC]/18 text-[#F8FAFC]'
               }`}
             >
               {game.paused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5" />}
@@ -618,7 +618,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={busy}
               onClick={() => setConfirmSkipOpen(true)}
-              className="min-h-[44px] rounded-xl bg-[#14221D] border border-[#FAF7F0]/18 text-[#B7C2BC] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:text-[#FAF7F0]"
+              className="min-h-[44px] rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/18 text-[#B8C7E0] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:text-[#F8FAFC]"
             >
               <SkipForward className="w-3.5 h-3.5" />
               Passer
@@ -636,7 +636,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                   setShowAnswer(false);
                   void runAction('master:launchQuestion');
                 }}
-                className="w-full min-h-[60px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                className="w-full min-h-[60px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
               >
                 <Play className="w-5 h-5 fill-current" />
                 {game.nextQuestionDoublePoints ? 'Question suivante (×2)' : 'Question suivante'}
@@ -659,7 +659,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void runAction('master:showThemeLeaderboard')}
-              className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+              className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
               <Trophy className="w-5 h-5" />
               Classement du thème
@@ -673,7 +673,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void runAction('master:startPredictions')}
-              className="w-full min-h-[58px] rounded-xl bg-[#D14B4B] text-[#FAF7F0] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
+              className="w-full min-h-[58px] rounded-xl bg-[#E1495E] text-[#F8FAFC] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
               <Swords className="w-5 h-5" />
               Ouvrir les pronostics
@@ -683,7 +683,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void runAction(hasMoreThemes ? 'master:nextTheme' : 'master:showFinalLeaderboard')}
-              className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl"
+              className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl"
             >
               {hasMoreThemes ? 'Thème suivant' : 'Classement général'}
             </button>
@@ -695,7 +695,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void runAction('master:lockPredictions')}
-            className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
           >
             <Lock className="w-5 h-5" />
             Fermer les pronostics ({battle?.predictionCount ?? 0})
@@ -707,7 +707,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void runAction('master:startBattleIntro')}
-            className="w-full min-h-[58px] rounded-xl bg-[#D14B4B] text-[#FAF7F0] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[58px] rounded-xl bg-[#E1495E] text-[#F8FAFC] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
           >
             <Swords className="w-5 h-5" />
             Lancer la Battle
@@ -722,7 +722,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               setShowAnswer(false);
               void runAction('master:launchBattleQuestion');
             }}
-            className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
           >
             <Play className="w-5 h-5 fill-current" />
             Question de Battle 1
@@ -739,7 +739,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                   setShowAnswer(false);
                   void runAction('master:launchBattleQuestion');
                 }}
-                className="w-full min-h-[56px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2"
+                className="w-full min-h-[56px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2"
               >
                 <Play className="w-5 h-5 fill-current" />
                 Question de Battle suivante
@@ -749,7 +749,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={() => void runAction('master:revealBattleResult')}
-                className="w-full min-h-[56px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2"
+                className="w-full min-h-[56px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2"
               >
                 <Trophy className="w-5 h-5" />
                 Annoncer le vainqueur
@@ -762,7 +762,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 setShowAnswer(false);
                 void runAction('master:launchTiebreaker');
               }}
-              className="w-full min-h-[44px] rounded-xl bg-[#14221D] border border-[#FAF7F0]/15 text-[#FAF7F0] text-sm font-bold"
+              className="w-full min-h-[44px] rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/15 text-[#F8FAFC] text-sm font-bold"
             >
               Question de départage (Expert)
             </button>
@@ -779,7 +779,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                   setShowAnswer(false);
                   void runAction('master:launchTiebreaker');
                 }}
-                className="w-full min-h-[56px] rounded-xl bg-[#D14B4B] text-[#FAF7F0] font-display font-extrabold text-lg"
+                className="w-full min-h-[56px] rounded-xl bg-[#E1495E] text-[#F8FAFC] font-display font-extrabold text-lg"
               >
                 Question de départage (Expert)
               </button>
@@ -793,7 +793,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => void runAction('master:revealBattleResult', { manualWinnerId: id })}
-                      className="min-h-[44px] px-2 rounded-xl bg-[#14221D] border border-[#FAF7F0]/15 text-[#FAF7F0] text-xs font-bold truncate"
+                      className="min-h-[44px] px-2 rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/15 text-[#F8FAFC] text-xs font-bold truncate"
                     >
                       Victoire {t.name}
                     </button>
@@ -806,7 +806,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void runAction(hasMoreThemes ? 'master:nextTheme' : 'master:showFinalLeaderboard')}
-              className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl"
+              className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl"
             >
               {hasMoreThemes ? 'Thème suivant' : 'Classement général'}
             </button>
@@ -818,7 +818,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void runAction('master:finishGame')}
-            className="w-full min-h-[58px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[58px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-xl inline-flex items-center justify-center gap-2"
           >
             <Trophy className="w-5 h-5" />
             Lancer le podium
@@ -839,8 +839,8 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                   onClick={() => void runAction('master:setPodiumStep', { step })}
                   className={`min-h-[46px] rounded-xl font-bold text-sm transition border ${
                     active
-                      ? 'bg-[#E8A838] border-[#E8A838] text-[#14221D]'
-                      : 'bg-[#14221D] border-[#FAF7F0]/14 text-[#FAF7F0]'
+                      ? 'bg-[#F5B82E] border-[#F5B82E] text-[#0F1E3A]'
+                      : 'bg-[#0F1E3A] border-[#F8FAFC]/14 text-[#F8FAFC]'
                   }`}
                 >
                   {label}
@@ -853,10 +853,10 @@ export const RemotePage: React.FC<RemotePageProps> = ({
 
       {/* === PRIVATE QUESTION PREVIEW === */}
       {currentQuestionDisplay && (
-        <div className="rounded-2xl bg-[#1D2F28] p-4 border border-[#FAF7F0]/12 space-y-3">
+        <div className="rounded-2xl bg-[#16294F] p-4 border border-[#F8FAFC]/12 space-y-3">
           {activeQ && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#B7C2BC]">
+              <div className="text-xs font-semibold text-[#B8C7E0]">
                 {activeQ.isBattle ? 'Battle' : activeQ.themeName} · Q{activeQ.questionNumber}/{activeQ.totalQuestions} · {DIFFICULTY_LABELS[activeQ.difficulty]}
               </div>
               {phase === 'QUESTION_ACTIVE' || phase === 'BATTLE_QUESTION_ACTIVE' ? (
@@ -875,26 +875,26 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             </div>
           )}
 
-          <p className="font-display font-bold text-[#FAF7F0] text-base leading-snug">
+          <p className="font-display font-bold text-[#F8FAFC] text-base leading-snug">
             {currentQuestionDisplay.prompt}
           </p>
 
           <button
             type="button"
             onClick={() => setShowAnswer((v) => !v)}
-            className="min-h-[40px] px-3 rounded-lg bg-[#14221D] border border-[#FAF7F0]/14 text-xs font-bold text-[#E8A838] inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3 rounded-lg bg-[#0F1E3A] border border-[#F8FAFC]/14 text-xs font-bold text-[#F5B82E] inline-flex items-center gap-1.5"
           >
             {showAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             {showAnswer ? 'Masquer la bonne réponse' : 'Voir la bonne réponse (privé)'}
           </button>
 
           {(showAnswer || revealedQ) && game.masterQuestionAnswerIndex !== null && (
-            <div className="rounded-xl bg-[#1A352B] border border-[#2E9E75] p-3 text-sm space-y-1">
-              <p className="font-bold text-[#FAF7F0]">
+            <div className="rounded-xl bg-[#1A352B] border border-[#10B981] p-3 text-sm space-y-1">
+              <p className="font-bold text-[#F8FAFC]">
                 {ANSWER_LETTERS[game.masterQuestionAnswerIndex]}. {currentQuestionDisplay.choices[game.masterQuestionAnswerIndex]}
               </p>
               {game.masterQuestionExplanation && (
-                <p className="text-xs text-[#B7C2BC]">{game.masterQuestionExplanation}</p>
+                <p className="text-xs text-[#B8C7E0]">{game.masterQuestionExplanation}</p>
               )}
             </div>
           )}
@@ -903,15 +903,15 @@ export const RemotePage: React.FC<RemotePageProps> = ({
 
       {/* === FINALIST OVERRIDE ON TIE === */}
       {battle && (phase === 'PREDICTION_OPEN' || phase === 'PREDICTION_LOCKED') && battle.tiedCandidateIds.length > 1 && (
-        <div className="rounded-2xl bg-[#1D2F28] border border-[#E8A838]/60 p-4 space-y-3">
-          <p className="text-xs font-bold text-[#E8A838]">
+        <div className="rounded-2xl bg-[#16294F] border border-[#F5B82E]/60 p-4 space-y-3">
+          <p className="text-xs font-bold text-[#F5B82E]">
             Égalité pour la Battle : choisissez les 2 finalistes si besoin.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <select
               value={overrideA}
               onChange={(e) => setOverrideA(e.target.value)}
-              className="h-10 px-2 rounded-lg bg-[#14221D] text-[#FAF7F0] text-xs border border-[#FAF7F0]/15"
+              className="h-10 px-2 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] text-xs border border-[#F8FAFC]/15"
             >
               {game.teams.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -920,7 +920,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             <select
               value={overrideB}
               onChange={(e) => setOverrideB(e.target.value)}
-              className="h-10 px-2 rounded-lg bg-[#14221D] text-[#FAF7F0] text-xs border border-[#FAF7F0]/15"
+              className="h-10 px-2 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] text-xs border border-[#F8FAFC]/15"
             >
               {game.teams.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -931,7 +931,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
             type="button"
             disabled={!overrideA || !overrideB || overrideA === overrideB || busy}
             onClick={() => void runAction('master:overrideFinalists', { finalistIds: [overrideA, overrideB] }, 'Finalistes mis à jour')}
-            className="w-full min-h-[42px] rounded-xl bg-[#E8A838] text-[#14221D] font-bold text-xs disabled:opacity-40"
+            className="w-full min-h-[42px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-bold text-xs disabled:opacity-40"
           >
             Valider les finalistes
           </button>
@@ -940,30 +940,30 @@ export const RemotePage: React.FC<RemotePageProps> = ({
 
       {/* === LOBBY SETTINGS (COLLAPSIBLE) === */}
       {phase === 'LOBBY' && (
-        <div className="rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/12 overflow-hidden">
+        <div className="rounded-2xl bg-[#16294F] border border-[#F8FAFC]/12 overflow-hidden">
           <button
             type="button"
             onClick={() => setShowSettings((v) => !v)}
             className="w-full px-4 py-3 flex items-center justify-between text-left"
           >
-            <span className="font-display font-bold text-[#FAF7F0] text-sm inline-flex items-center gap-2">
-              <Settings className="w-4 h-4 text-[#E8A838]" />
+            <span className="font-display font-bold text-[#F8FAFC] text-sm inline-flex items-center gap-2">
+              <Settings className="w-4 h-4 text-[#F5B82E]" />
               Réglages & thèmes ({game.settings.selectedThemeIds.length})
             </span>
-            <span className="text-xs font-semibold text-[#B7C2BC]">
+            <span className="text-xs font-semibold text-[#B8C7E0]">
               {showSettings ? 'Masquer' : 'Modifier'}
             </span>
           </button>
 
           {showSettings && (
-            <div className="px-4 pb-4 space-y-4 border-t border-[#FAF7F0]/12 pt-4">
+            <div className="px-4 pb-4 space-y-4 border-t border-[#F8FAFC]/12 pt-4">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-[#B7C2BC] font-semibold block">Chrono</span>
+                  <span className="text-[#B8C7E0] font-semibold block">Chrono</span>
                   <select
                     value={game.settings.questionTimerSeconds}
                     onChange={(e) => void runAction('master:updateSettings', { settings: { questionTimerSeconds: Number(e.target.value) } })}
-                    className="w-full h-10 px-2.5 rounded-lg bg-[#14221D] text-[#FAF7F0] border border-[#FAF7F0]/15"
+                    className="w-full h-10 px-2.5 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] border border-[#F8FAFC]/15"
                   >
                     {QUESTION_TIMER_OPTIONS.map((sec) => (
                       <option key={sec} value={sec}>{sec === 0 ? 'Sans chrono' : `${sec}s`}</option>
@@ -972,11 +972,11 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-[#B7C2BC] font-semibold block">Questions Battle</span>
+                  <span className="text-[#B8C7E0] font-semibold block">Questions Battle</span>
                   <select
                     value={game.settings.battleQuestionsCount}
                     onChange={(e) => void runAction('master:updateSettings', { settings: { battleQuestionsCount: Number(e.target.value) } })}
-                    className="w-full h-10 px-2.5 rounded-lg bg-[#14221D] text-[#FAF7F0] border border-[#FAF7F0]/15"
+                    className="w-full h-10 px-2.5 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] border border-[#F8FAFC]/15"
                   >
                     {[1, 2, 3, 4].map((n) => (
                       <option key={n} value={n}>{n} question{n > 1 ? 's' : ''}</option>
@@ -985,11 +985,11 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-[#B7C2BC] font-semibold block">Bonus Battle</span>
+                  <span className="text-[#B8C7E0] font-semibold block">Bonus Battle</span>
                   <select
                     value={game.settings.battleBonusPoints}
                     onChange={(e) => void runAction('master:updateSettings', { settings: { battleBonusPoints: Number(e.target.value) } })}
-                    className="w-full h-10 px-2.5 rounded-lg bg-[#14221D] text-[#FAF7F0] border border-[#FAF7F0]/15"
+                    className="w-full h-10 px-2.5 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] border border-[#F8FAFC]/15"
                   >
                     {[200, 300, 400, 500].map((pts) => (
                       <option key={pts} value={pts}>+{pts} pts</option>
@@ -998,11 +998,11 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-[#B7C2BC] font-semibold block">Bonus pronostic</span>
+                  <span className="text-[#B8C7E0] font-semibold block">Bonus pronostic</span>
                   <select
                     value={game.settings.predictionBonusPoints}
                     onChange={(e) => void runAction('master:updateSettings', { settings: { predictionBonusPoints: Number(e.target.value) } })}
-                    className="w-full h-10 px-2.5 rounded-lg bg-[#14221D] text-[#FAF7F0] border border-[#FAF7F0]/15"
+                    className="w-full h-10 px-2.5 rounded-lg bg-[#0F1E3A] text-[#F8FAFC] border border-[#F8FAFC]/15"
                   >
                     {[0, 50, 100, 150, 200].map((pts) => (
                       <option key={pts} value={pts}>+{pts} pts</option>
@@ -1011,18 +1011,18 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 </label>
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs font-semibold text-[#FAF7F0] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-[#F8FAFC] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={game.settings.speedBonusEnabled}
                   onChange={(e) => void runAction('master:updateSettings', { settings: { speedBonusEnabled: e.target.checked } })}
-                  className="w-4 h-4 accent-[#E8A838]"
+                  className="w-4 h-4 accent-[#F5B82E]"
                 />
                 Bonus de rapidité (départage sans égalité)
               </label>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#B7C2BC]">Thèmes (toucher pour activer/retirer)</p>
+                <p className="text-xs font-semibold text-[#B8C7E0]">Thèmes (toucher pour activer/retirer)</p>
                 <div className="grid grid-cols-2 gap-2">
                   {game.availableThemes.map((t) => {
                     const active = game.settings.selectedThemeIds.includes(t.id);
@@ -1033,8 +1033,8 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                         onClick={() => handleToggleTheme(t.id)}
                         className={`min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-left border transition ${
                           active
-                            ? 'bg-[#253B33] border-[#E8A838] text-[#FAF7F0]'
-                            : 'bg-[#14221D] border-[#FAF7F0]/10 text-[#B7C2BC]'
+                            ? 'bg-[#1E3563] border-[#F5B82E] text-[#F8FAFC]'
+                            : 'bg-[#0F1E3A] border-[#F8FAFC]/10 text-[#B8C7E0]'
                         }`}
                       >
                         <ThemeIcon icon={t.icon} className="w-3.5 h-3.5 shrink-0" />
@@ -1047,18 +1047,18 @@ export const RemotePage: React.FC<RemotePageProps> = ({
 
               {game.settings.selectedThemeIds.length > 1 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-[#B7C2BC]">Ordre</p>
+                  <p className="text-xs font-semibold text-[#B8C7E0]">Ordre</p>
                   {game.settings.selectedThemeIds.map((id, idx) => {
                     const t = game.availableThemes.find((x) => x.id === id);
                     if (!t) return null;
                     return (
-                      <div key={id} className="flex items-center justify-between bg-[#14221D] border border-[#FAF7F0]/10 rounded-lg px-3 py-1.5 text-xs">
-                        <span className="text-[#FAF7F0] font-semibold truncate">{idx + 1}. {t.name}</span>
+                      <div key={id} className="flex items-center justify-between bg-[#0F1E3A] border border-[#F8FAFC]/10 rounded-lg px-3 py-1.5 text-xs">
+                        <span className="text-[#F8FAFC] font-semibold truncate">{idx + 1}. {t.name}</span>
                         <div className="flex gap-1">
-                          <button type="button" disabled={idx === 0} onClick={() => handleMoveTheme(idx, -1)} className="p-1 text-[#B7C2BC] disabled:opacity-25">
+                          <button type="button" disabled={idx === 0} onClick={() => handleMoveTheme(idx, -1)} className="p-1 text-[#B8C7E0] disabled:opacity-25">
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" disabled={idx === game.settings.selectedThemeIds.length - 1} onClick={() => handleMoveTheme(idx, 1)} className="p-1 text-[#B7C2BC] disabled:opacity-25">
+                          <button type="button" disabled={idx === game.settings.selectedThemeIds.length - 1} onClick={() => handleMoveTheme(idx, 1)} className="p-1 text-[#B8C7E0] disabled:opacity-25">
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -1073,17 +1073,17 @@ export const RemotePage: React.FC<RemotePageProps> = ({
       )}
 
       {/* === TEAMS + TABLE ARBITRATION (SCORE ADJUST, LATECOMERS, BACKUP) === */}
-      <div className="rounded-2xl bg-[#1D2F28] p-4 border border-[#FAF7F0]/12 space-y-3">
+      <div className="rounded-2xl bg-[#16294F] p-4 border border-[#F8FAFC]/12 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#FAF7F0] inline-flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#E8A838]" />
+          <h2 className="text-sm font-bold text-[#F8FAFC] inline-flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#F5B82E]" />
             Équipes ({game.teams.length})
           </h2>
           {phase !== 'LOBBY' && phase !== 'PODIUM' && (
             <button
               type="button"
               onClick={() => setConfirmFinishOpen(true)}
-              className="text-xs font-bold text-[#E8A838]"
+              className="text-xs font-bold text-[#F5B82E]"
             >
               Terminer la partie
             </button>
@@ -1091,24 +1091,24 @@ export const RemotePage: React.FC<RemotePageProps> = ({
         </div>
 
         {game.teams.length === 0 ? (
-          <p className="text-xs text-[#B7C2BC] py-1">En attente des équipes sur leurs téléphones…</p>
+          <p className="text-xs text-[#B8C7E0] py-1">En attente des équipes sur leurs téléphones…</p>
         ) : (
           <ul className="space-y-2">
             {game.teams.map((t) => {
               const editing = editingTeamId === t.id;
               return (
-                <li key={t.id} className="bg-[#14221D] border border-[#FAF7F0]/10 rounded-xl px-3 py-2 space-y-2">
+                <li key={t.id} className="bg-[#0F1E3A] border border-[#F8FAFC]/10 rounded-xl px-3 py-2 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <AvatarSvg avatar={t.avatar} clan={t.clan} size={34} />
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-[#FAF7F0] truncate">
+                        <p className="text-sm font-bold text-[#F8FAFC] truncate">
                           {t.name}
                           {!t.connected && (
-                            <span className="ml-1.5 text-[10px] font-semibold text-[#E07A7A]">(hors ligne)</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#FB7185]">(hors ligne)</span>
                           )}
                         </p>
-                        <p className="text-[11px] text-[#B7C2BC] tabular-nums">
+                        <p className="text-[11px] text-[#B8C7E0] tabular-nums">
                           {t.score} pts · {phase === 'LOBBY' ? (t.ready ? 'Prêt' : 'Attente') : t.hasAnsweredCurrent ? 'A répondu' : 'En cours'}
                         </p>
                       </div>
@@ -1117,7 +1117,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingTeamId(editing ? null : t.id)}
-                        className={`p-2 rounded-lg ${editing ? 'bg-[#E8A838] text-[#14221D]' : 'text-[#B7C2BC] hover:text-[#FAF7F0]'}`}
+                        className={`p-2 rounded-lg ${editing ? 'bg-[#F5B82E] text-[#0F1E3A]' : 'text-[#B8C7E0] hover:text-[#F8FAFC]'}`}
                         aria-label={`Ajuster le score de ${t.name}`}
                       >
                         <SlidersHorizontal className="w-4 h-4" />
@@ -1125,7 +1125,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                       <button
                         type="button"
                         onClick={() => setTeamToDelete({ id: t.id, name: t.name })}
-                        className="p-2 text-[#E07A7A]/80 hover:text-[#E07A7A]"
+                        className="p-2 text-[#FB7185]/80 hover:text-[#FB7185]"
                         aria-label={`Retirer ${t.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1133,7 +1133,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                     </div>
                   </div>
                   {editing && (
-                    <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-[#FAF7F0]/10">
+                    <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-[#F8FAFC]/10">
                       {([-100, -50, 50, 100] as const).map((delta) => (
                         <button
                           key={delta}
@@ -1148,8 +1148,8 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                           }
                           className={`min-h-[38px] rounded-lg font-mono text-xs font-extrabold border ${
                             delta > 0
-                              ? 'bg-[#1A352B] border-[#2E9E75]/60 text-[#FAF7F0]'
-                              : 'bg-[#362022] border-[#D14B4B]/60 text-[#F29C9C]'
+                              ? 'bg-[#1A352B] border-[#10B981]/60 text-[#F8FAFC]'
+                              : 'bg-[#3A1926] border-[#E1495E]/60 text-[#F29C9C]'
                           }`}
                         >
                           {delta > 0 ? `+${delta}` : delta}
@@ -1163,7 +1163,7 @@ export const RemotePage: React.FC<RemotePageProps> = ({
           </ul>
         )}
 
-        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#FAF7F0]/10">
+        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#F8FAFC]/10">
           <button
             type="button"
             disabled={busy}
@@ -1174,15 +1174,15 @@ export const RemotePage: React.FC<RemotePageProps> = ({
                 game.registrationOpen ? 'Inscriptions fermées' : 'Inscriptions ouvertes'
               )
             }
-            className="min-h-[42px] px-2 rounded-xl bg-[#14221D] border border-[#FAF7F0]/14 text-[#FAF7F0] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            className="min-h-[42px] px-2 rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/14 text-[#F8FAFC] text-xs font-bold inline-flex items-center justify-center gap-1.5"
           >
-            {game.registrationOpen ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5 text-[#2E9E75]" />}
+            {game.registrationOpen ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5 text-[#10B981]" />}
             {game.registrationOpen ? 'Fermer inscr.' : 'Retardataires OK'}
           </button>
           <button
             type="button"
             onClick={() => void handleExportJson()}
-            className="min-h-[42px] px-2 rounded-xl bg-[#14221D] border border-[#FAF7F0]/14 text-[#FAF7F0] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            className="min-h-[42px] px-2 rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/14 text-[#F8FAFC] text-xs font-bold inline-flex items-center justify-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             Sauvegarde JSON

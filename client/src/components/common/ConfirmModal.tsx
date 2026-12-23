@@ -49,20 +49,20 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         }
       }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-[#1D2F28] p-6 border border-[#FAF7F0]/18 shadow-xl anim-pop-in space-y-5">
+      <div className="w-full max-w-md rounded-2xl bg-[#16294F] p-6 border border-[#F8FAFC]/18 shadow-xl anim-pop-in space-y-5">
         <div className="flex items-start gap-3">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              danger ? 'bg-[#D14B4B]/20 text-[#F29C9C]' : 'bg-[#E8A838]/20 text-[#E8A838]'
+              danger ? 'bg-[#E1495E]/20 text-[#F29C9C]' : 'bg-[#F5B82E]/20 text-[#F5B82E]'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h3 id="confirm-modal-title" className="font-display text-xl font-bold text-[#FAF7F0]">
+            <h3 id="confirm-modal-title" className="font-display text-xl font-bold text-[#F8FAFC]">
               {title}
             </h3>
-            <p className="text-sm text-[#B7C2BC] leading-relaxed">{description}</p>
+            <p className="text-sm text-[#B8C7E0] leading-relaxed">{description}</p>
           </div>
         </div>
         <div className="flex items-center justify-end gap-2.5">
@@ -70,7 +70,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#253B33] border border-[#FAF7F0]/12 text-[#FAF7F0] font-semibold text-sm hover:bg-[#2F493F] transition whitespace-nowrap"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E3563] border border-[#F8FAFC]/12 text-[#F8FAFC] font-semibold text-sm hover:bg-[#2F493F] transition whitespace-nowrap"
           >
             {cancelLabel}
           </button>
@@ -80,8 +80,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onConfirm}
             className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm transition whitespace-nowrap disabled:opacity-50 ${
               danger
-                ? 'bg-[#D14B4B] text-[#FAF7F0] hover:brightness-110'
-                : 'bg-[#E8A838] text-[#14221D] hover:brightness-105'
+                ? 'bg-[#E1495E] text-[#F8FAFC] hover:brightness-110'
+                : 'bg-[#F5B82E] text-[#0F1E3A] hover:brightness-105'
             }`}
           >
             {busy ? 'Traitement…' : confirmLabel}

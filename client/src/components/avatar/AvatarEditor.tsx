@@ -29,42 +29,42 @@ const AVATAR_PRESETS: PresetSpec[] = [
     id: 'noel',
     label: 'Lutin',
     avatar: { ...DEFAULT_AVATAR, headwearStyle: 'santa', outfitStyle: 'sweater', outfitColor: 'noel', backgroundStyle: 'sapin', decorStyle: 'snow', expression: 'fete', hairStyle: 'short', hairColor: 'brun', skinTone: 'ivory', eyeStyle: 'happy', mouthStyle: 'bigsmile' },
-    colorHex: '#2E9E75',
+    colorHex: '#10B981',
     emblem: 'leaf',
   },
   {
     id: 'champion',
     label: 'Star',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'afro', hairColor: 'noir', skinTone: 'caramel', headwearStyle: 'crown', outfitStyle: 'hoodie', outfitColor: 'turquoise', backgroundStyle: 'orange', decorStyle: 'confetti', expression: 'champion', eyeStyle: 'sparkles', mouthStyle: 'laugh' },
-    colorHex: '#E8A838',
+    colorHex: '#F5B82E',
     emblem: 'crown',
   },
   {
     id: 'pop',
     label: 'Malin',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'curly', hairColor: 'roux', skinTone: 'ivory', glassesStyle: 'round', outfitStyle: 'blazer', outfitColor: 'orange', backgroundStyle: 'ciel', decorStyle: 'stars', expression: 'joyeux', eyeStyle: 'wink', mouthStyle: 'smile' },
-    colorHex: '#2C5FA8',
+    colorHex: '#2563EB',
     emblem: 'star',
   },
   {
     id: 'renne',
     label: 'Renne',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'wavy', hairColor: 'chatain', skinTone: 'peach', headwearStyle: 'reindeer', outfitStyle: 'scarf', outfitColor: 'noel', backgroundStyle: 'corail', decorStyle: 'sparkles', expression: 'fete', eyeStyle: 'big', mouthStyle: 'cheer' },
-    colorHex: '#D14B4B',
+    colorHex: '#E1495E',
     emblem: 'flame',
   },
   {
     id: 'cool',
     label: 'Cool',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'spiky', hairColor: 'blond', skinTone: 'honey', glassesStyle: 'sun', headwearStyle: 'cap', outfitStyle: 'jacket', outfitColor: 'bleu', backgroundStyle: 'turquoise', decorStyle: 'bolts', expression: 'fier', mouthStyle: 'smirk' },
-    colorHex: '#1F8A70',
+    colorHex: '#047857',
     emblem: 'bolt',
   },
   {
     id: 'chic',
     label: 'Chic',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'bob', hairColor: 'noir', skinTone: 'porcelain', headwearStyle: 'beret', glassesStyle: 'cat', outfitStyle: 'dress', outfitColor: 'noel', backgroundStyle: 'prune', decorStyle: 'hearts', expression: 'zen', mouthStyle: 'smile' },
-    colorHex: '#B83B66',
+    colorHex: '#C81E4B',
     emblem: 'heart',
   },
   {
@@ -78,7 +78,7 @@ const AVATAR_PRESETS: PresetSpec[] = [
     id: 'fete',
     label: 'Festif',
     avatar: { ...DEFAULT_AVATAR, hairStyle: 'long', hairColor: 'auburn', skinTone: 'amber', headwearStyle: 'party', outfitStyle: 'sweater', outfitColor: 'orange', backgroundStyle: 'night', decorStyle: 'confetti', expression: 'fete', mouthStyle: 'bigsmile' },
-    colorHex: '#D98A1C',
+    colorHex: '#F59E0B',
     emblem: 'trophy',
   },
   {
@@ -147,16 +147,16 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({
 
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center gap-4 rounded-2xl bg-[#14221D] p-3.5 border border-[#FAF7F0]/12">
+      <div className="flex items-center gap-4 rounded-2xl bg-[#0F1E3A] p-3.5 border border-[#F8FAFC]/12">
         <AvatarSvg avatar={avatar} clan={clan} size={84} showClanBadge label={teamName || 'Votre avatar'} />
         <div className="flex-1 min-w-0 space-y-2">
-          <p className="font-display text-xl font-bold text-[#FAF7F0] truncate">
+          <p className="font-display text-xl font-bold text-[#F8FAFC] truncate">
             {teamName?.trim() || 'Votre équipe'}
           </p>
           <button
             type="button"
             onClick={handleRandom}
-            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#E8A838] text-[#14221D] font-bold text-sm hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap"
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-bold text-sm hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap"
           >
             <Dices className="w-4 h-4 shrink-0" />
             Au hasard
@@ -164,9 +164,9 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({
         </div>
       </div>
 
-      <div className="rounded-2xl bg-[#14221D] p-3.5 border border-[#FAF7F0]/12 space-y-4">
+      <div className="rounded-2xl bg-[#0F1E3A] p-3.5 border border-[#F8FAFC]/12 space-y-4">
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-[#B7C2BC]">Personnage</p>
+          <p className="text-xs font-semibold text-[#B8C7E0]">Personnage</p>
           <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
             {AVATAR_PRESETS.map((preset) => {
               const selected =
@@ -181,12 +181,12 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({
                   aria-label={`Personnage ${preset.label}`}
                   className={`flex flex-col items-center gap-1 p-1.5 rounded-xl border transition active:scale-95 ${
                     selected
-                      ? 'bg-[#253B33] border-[#E8A838]'
-                      : 'bg-[#1D2F28] border-[#FAF7F0]/8 hover:bg-[#253B33]'
+                      ? 'bg-[#1E3563] border-[#F5B82E]'
+                      : 'bg-[#16294F] border-[#F8FAFC]/8 hover:bg-[#1E3563]'
                   }`}
                 >
                   <AvatarSvg avatar={preset.avatar} clan={{ ...clan, primaryColor: preset.colorHex, emblem: preset.emblem }} size={48} />
-                  <span className="text-[11px] font-semibold text-[#FAF7F0] leading-tight truncate max-w-full">
+                  <span className="text-[11px] font-semibold text-[#F8FAFC] leading-tight truncate max-w-full">
                     {preset.label}
                   </span>
                 </button>
@@ -196,7 +196,7 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-[#B7C2BC]">Couleur</p>
+          <p className="text-xs font-semibold text-[#B8C7E0]">Couleur</p>
           <div className="grid grid-cols-8 gap-1.5 sm:gap-2 justify-items-center">
             {QUICK_COLORS.map((c) => {
               const active = avatar.backgroundStyle === c.bgId;
@@ -208,7 +208,7 @@ export const AvatarEditor: React.FC<AvatarEditorProps> = ({
                   aria-label={`Couleur ${c.label}`}
                   title={c.label}
                   className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full transition-transform active:scale-95 ${
-                    active ? 'ring-2 ring-[#FAF7F0] ring-offset-2 ring-offset-[#14221D] scale-105' : 'ring-1 ring-[#FAF7F0]/25 hover:scale-105'
+                    active ? 'ring-2 ring-[#F8FAFC] ring-offset-2 ring-offset-[#0F1E3A] scale-105' : 'ring-1 ring-[#F8FAFC]/25 hover:scale-105'
                   }`}
                   style={{ backgroundColor: c.clanHex }}
                 />

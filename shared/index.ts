@@ -44,8 +44,8 @@ export const DEFAULT_AVATAR: AvatarConfig = {
 };
 
 export const DEFAULT_CLAN: ClanConfig = {
-  primaryColor: '#E8A838',
-  secondaryColor: '#2E9E75',
+  primaryColor: '#F5B82E',
+  secondaryColor: '#10B981',
   emblem: 'star',
 };
 

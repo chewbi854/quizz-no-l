@@ -6,28 +6,28 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-felt-deep: #0f1a16;
-  --color-felt-base: #14221d;
-  --color-felt-surface: #1d2f28;
-  --color-felt-raised: #253b33;
-  --color-brass: #e8a838;
-  --color-ivory: #faf7f0;
-  --color-sage: #2e9e75;
-  --color-terracotta: #d14b4b;
-  --color-muted: #b7c2bc;
+  --color-studio-deep: #0b1426;
+  --color-studio-base: #0f1e3a;
+  --color-studio-surface: #16294f;
+  --color-studio-raised: #1e3563;
+  --color-gold: #f5b82e;
+  --color-ivory: #f8fafc;
+  --color-emerald: #10b981;
+  --color-coral: #e1495e;
+  --color-muted: #b8c7e0;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #14221d;
-    color: #faf7f0;
+    background-color: #0f1e3a;
+    color: #f8fafc;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #14221d;
-    color: #faf7f0;
+    background-color: #0f1e3a;
+    color: #f8fafc;
   }
 
   h1, h2, h3, .font-display {
@@ -36,33 +36,40 @@
   }
 
   button, a, input, select {
-    outline-color: #e8a838;
+    outline-color: #f5b82e;
   }
 }
 
-/* Warm matte felt backdrop — calm, high-contrast, zero neon glow */
+/* Prime-time TV quiz studio backdrop: rich velvet navy with warm overhead stage light */
 .studio-backdrop {
-  background-color: #14221d;
-  background-image: linear-gradient(180deg, #172721 0%, #14221d 55%, #101b17 100%);
+  background-color: #0f1e3a;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -8%, rgba(59, 130, 246, 0.24) 0%, rgba(15, 30, 58, 0) 65%),
+    radial-gradient(ellipse 55% 40% at 50% 0%, rgba(245, 184, 46, 0.1) 0%, rgba(15, 30, 58, 0) 60%),
+    linear-gradient(180deg, #162a52 0%, #0f1e3a 55%, #0b1426 100%);
 }
 
 @keyframes qb-fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes qb-pop-in {
-  from {
+  0% {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.92);
   }
-  to {
+  70% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -71,22 +78,22 @@
 @keyframes qb-slide-left {
   from {
     opacity: 0;
-    transform: translateX(-18px);
+    transform: translate3d(-24px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes qb-slide-right {
   from {
     opacity: 0;
-    transform: translateX(18px);
+    transform: translate3d(24px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -99,33 +106,217 @@
   }
 }
 
+/* Smooth GPU-only overtake highlight sweep */
+@keyframes qb-overtake-flash {
+  0% {
+    opacity: 0;
+    transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(220%, 0, 0) skewX(-20deg);
+  }
+}
+
+/* Subtle spring pop for overtaking row badge & rank */
+@keyframes qb-overtake-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.045);
+  }
+  75% {
+    transform: scale(0.995);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Dramatic TV podium pillar rise */
+@keyframes qb-podium-rise {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  68% {
+    transform: scaleY(1.045);
+    opacity: 1;
+  }
+  86% {
+    transform: scaleY(0.99);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Avatar landing bounce onto podium step */
+@keyframes qb-podium-avatar-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 38px, 0) scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.06);
+  }
+  85% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Champion crown drop + gentle hover float */
+@keyframes qb-crown-land {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0) rotate(-18deg) scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 6px, 0) rotate(5deg) scale(1.12);
+  }
+  85% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) rotate(-2deg) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes qb-crown-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0) rotate(2deg);
+  }
+}
+
+/* Metallic sheen sweep across podium pillars */
+@keyframes qb-sheen-sweep {
+  0% {
+    transform: translate3d(-150%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  45% {
+    transform: translate3d(250%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(250%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes qb-spotlight-breathe {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes qb-rank-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .anim-fade-up {
-  animation: qb-fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-fade-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-pop-in {
-  animation: qb-pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-pop-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-vs-left {
-  animation: qb-slide-left 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-slide-left 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-vs-right {
-  animation: qb-slide-right 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-slide-right 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-question-enter {
-  animation: qb-fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-reveal-enter {
-  animation: qb-pop-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-pop-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-bar-grow {
   transform-origin: left center;
-  animation: qb-bar-grow 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qb-bar-grow 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-overtake-flash {
+  animation: qb-overtake-flash 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-overtake-pop {
+  animation: qb-overtake-pop 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  will-change: transform;
+}
+
+.anim-rank-pop {
+  animation: qb-rank-badge-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.anim-podium-rise {
+  transform-origin: bottom center;
+  animation: qb-podium-rise 0.8s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-podium-avatar {
+  animation: qb-podium-avatar-in 0.72s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-crown {
+  animation:
+    qb-crown-land 0.72s cubic-bezier(0.22, 1.25, 0.36, 1) both,
+    qb-crown-float 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-sheen {
+  animation: qb-sheen-sweep 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.anim-spotlight {
+  animation: qb-spotlight-breathe 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .tabular-nums {
@@ -148,7 +339,15 @@
   .anim-vs-right,
   .anim-question-enter,
   .anim-reveal-enter,
-  .anim-bar-grow {
+  .anim-bar-grow,
+  .anim-overtake-flash,
+  .anim-overtake-pop,
+  .anim-rank-pop,
+  .anim-podium-rise,
+  .anim-podium-avatar,
+  .anim-crown,
+  .anim-sheen,
+  .anim-spotlight {
     animation: none !important;
   }
   *, *::before, *::after {
@@ -162,7 +361,15 @@ html[data-reduced-motion="true"] .anim-vs-left,
 html[data-reduced-motion="true"] .anim-vs-right,
 html[data-reduced-motion="true"] .anim-question-enter,
 html[data-reduced-motion="true"] .anim-reveal-enter,
-html[data-reduced-motion="true"] .anim-bar-grow {
+html[data-reduced-motion="true"] .anim-bar-grow,
+html[data-reduced-motion="true"] .anim-overtake-flash,
+html[data-reduced-motion="true"] .anim-overtake-pop,
+html[data-reduced-motion="true"] .anim-rank-pop,
+html[data-reduced-motion="true"] .anim-podium-rise,
+html[data-reduced-motion="true"] .anim-podium-avatar,
+html[data-reduced-motion="true"] .anim-crown,
+html[data-reduced-motion="true"] .anim-sheen,
+html[data-reduced-motion="true"] .anim-spotlight {
   animation: none !important;
 }
 

@@ -299,11 +299,11 @@ export const MasterPage: React.FC<MasterPageProps> = ({
   if (initializing) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-[#E8A838] text-[#14221D] flex items-center justify-center font-display text-3xl font-black">
+        <div className="w-16 h-16 rounded-2xl bg-[#F5B82E] text-[#0F1E3A] flex items-center justify-center font-display text-3xl font-black">
           Q
         </div>
-        <h1 className="font-display text-4xl font-extrabold text-[#FAF7F0]">Quiz Battle</h1>
-        <p className="text-lg text-[#B7C2BC]">
+        <h1 className="font-display text-4xl font-extrabold text-[#F8FAFC]">Quiz Battle</h1>
+        <p className="text-lg text-[#B8C7E0]">
           {error || 'Préparation de l’écran du salon…'}
         </p>
       </main>
@@ -314,11 +314,11 @@ export const MasterPage: React.FC<MasterPageProps> = ({
   if (closedMessage) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/15 flex items-center justify-center font-display text-3xl font-black text-[#E8A838]">
+        <div className="w-16 h-16 rounded-2xl bg-[#16294F] border border-[#F8FAFC]/15 flex items-center justify-center font-display text-3xl font-black text-[#F5B82E]">
           Q
         </div>
-        <h1 className="font-display text-4xl font-extrabold text-[#FAF7F0]">Quiz Battle</h1>
-        <p className="text-lg text-[#B7C2BC] max-w-md">{closedMessage}</p>
+        <h1 className="font-display text-4xl font-extrabold text-[#F8FAFC]">Quiz Battle</h1>
+        <p className="text-lg text-[#B8C7E0] max-w-md">{closedMessage}</p>
       </main>
     );
   }
@@ -327,13 +327,13 @@ export const MasterPage: React.FC<MasterPageProps> = ({
   if (!session || !game) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center px-6 py-12 text-center space-y-5">
-        <div className="max-w-lg rounded-2xl bg-[#362022] border border-[#D14B4B] p-6 text-[#FAF7F0] space-y-3">
+        <div className="max-w-lg rounded-2xl bg-[#3A1926] border border-[#E1495E] p-6 text-[#F8FAFC] space-y-3">
           <div className="flex items-center justify-center gap-2 font-display text-xl font-bold">
-            <AlertCircle className="w-6 h-6 text-[#E07A7A]" />
+            <AlertCircle className="w-6 h-6 text-[#FB7185]" />
             <span>Impossible d’ouvrir la partie</span>
           </div>
-          <p className="text-sm text-[#FAF7F0]/90">{error || 'Connexion au serveur interrompue.'}</p>
-          <p className="text-xs text-[#B7C2BC]">Rechargez la page dans quelques secondes.</p>
+          <p className="text-sm text-[#F8FAFC]/90">{error || 'Connexion au serveur interrompue.'}</p>
+          <p className="text-xs text-[#B8C7E0]">Rechargez la page dans quelques secondes.</p>
         </div>
       </main>
     );
@@ -358,20 +358,20 @@ export const MasterPage: React.FC<MasterPageProps> = ({
   return (
     <main className="min-h-screen w-full px-6 sm:px-10 py-5 flex flex-col justify-between gap-5 max-w-[1440px] mx-auto">
       {/* Minimal non-interactive TV header (NO buttons) */}
-      <header className="flex items-center justify-between gap-4 border-b border-[#FAF7F0]/12 pb-3.5">
+      <header className="flex items-center justify-between gap-4 border-b border-[#F8FAFC]/12 pb-3.5">
         <div className="flex items-center gap-3">
           <div
-            className="w-10 h-10 rounded-xl bg-[#E8A838] text-[#14221D] flex items-center justify-center font-display text-xl font-black shrink-0"
+            className="w-10 h-10 rounded-xl bg-[#F5B82E] text-[#0F1E3A] flex items-center justify-center font-display text-xl font-black shrink-0"
             aria-hidden="true"
           >
             Q
           </div>
           <div className="leading-tight">
-            <p className="font-display text-xl sm:text-2xl font-extrabold text-[#FAF7F0] tracking-tight">
+            <p className="font-display text-xl sm:text-2xl font-extrabold text-[#F8FAFC] tracking-tight">
               Quiz Battle
             </p>
             {game.currentTheme && phase !== 'LOBBY' && phase !== 'PODIUM' && (
-              <p className="text-xs sm:text-sm font-semibold text-[#E8A838]">
+              <p className="text-xs sm:text-sm font-semibold text-[#F5B82E]">
                 Thème {game.currentThemeIndex + 1}/{game.settings.selectedThemeIds.length} ·{' '}
                 {game.currentTheme.name}
               </p>
@@ -382,24 +382,24 @@ export const MasterPage: React.FC<MasterPageProps> = ({
         <div className="flex items-center gap-5">
           {phase !== 'LOBBY' && (
             <div className="text-right">
-              <p className="text-[11px] font-semibold text-[#B7C2BC] uppercase tracking-wider">
+              <p className="text-[11px] font-semibold text-[#B8C7E0] uppercase tracking-wider">
                 Code
               </p>
-              <p className="font-mono text-2xl sm:text-3xl font-extrabold tracking-[0.18em] text-[#E8A838] tabular-nums leading-none">
+              <p className="font-mono text-2xl sm:text-3xl font-extrabold tracking-[0.18em] text-[#F5B82E] tabular-nums leading-none">
                 {game.code}
               </p>
             </div>
           )}
-          <div className="hidden sm:flex items-center gap-2 text-sm font-semibold text-[#B7C2BC]">
-            <Users className="w-4 h-4 text-[#E8A838]" />
-            <span className="tabular-nums text-[#FAF7F0]">{game.teams.length}</span>
+          <div className="hidden sm:flex items-center gap-2 text-sm font-semibold text-[#B8C7E0]">
+            <Users className="w-4 h-4 text-[#F5B82E]" />
+            <span className="tabular-nums text-[#F8FAFC]">{game.teams.length}</span>
             <span>équipe{game.teams.length > 1 ? 's' : ''}</span>
           </div>
         </div>
       </header>
 
       {connectionStatus === 'disconnected' && (
-        <div role="alert" className="rounded-xl bg-[#362022] border border-[#D14B4B] px-5 py-2.5 text-sm font-semibold text-[#FAF7F0] text-center">
+        <div role="alert" className="rounded-xl bg-[#3A1926] border border-[#E1495E] px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] text-center">
           Connexion au serveur perdue — reconnexion en cours…
         </div>
       )}
@@ -407,7 +407,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
       {game.paused && (
         <div
           data-testid="tv-pause-banner"
-          className="rounded-xl bg-[#E8A838] text-[#14221D] px-5 py-2.5 text-center font-display text-xl font-extrabold flex items-center justify-center gap-2.5"
+          className="rounded-xl bg-[#F5B82E] text-[#0F1E3A] px-5 py-2.5 text-center font-display text-xl font-extrabold flex items-center justify-center gap-2.5"
         >
           <Pause className="w-5 h-5 fill-current" />
           <span>PAUSE — En attente de l’animateur</span>
@@ -417,9 +417,9 @@ export const MasterPage: React.FC<MasterPageProps> = ({
       {showScoreAdj && game.lastScoreAdjustment && (
         <div
           data-testid="tv-score-adjustment"
-          className="rounded-xl bg-[#253B33] border border-[#E8A838] px-5 py-2 text-center text-sm font-bold text-[#FAF7F0] anim-pop-in"
+          className="rounded-xl bg-[#1E3563] border border-[#F5B82E] px-5 py-2 text-center text-sm font-bold text-[#F8FAFC] anim-pop-in"
         >
-          Score ajusté : <span className="text-[#E8A838]">{game.lastScoreAdjustment.teamName}</span>{' '}
+          Score ajusté : <span className="text-[#F5B82E]">{game.lastScoreAdjustment.teamName}</span>{' '}
           ({game.lastScoreAdjustment.delta > 0 ? '+' : ''}
           {game.lastScoreAdjustment.delta} pts → {game.lastScoreAdjustment.newScore} pts)
         </div>
@@ -432,24 +432,24 @@ export const MasterPage: React.FC<MasterPageProps> = ({
           <div className="space-y-6 anim-fade-up">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               <div
-                className={`rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/14 p-6 sm:p-8 flex flex-col justify-center items-center text-center space-y-3 ${
+                className={`rounded-2xl bg-[#16294F] border border-[#F8FAFC]/14 p-6 sm:p-8 flex flex-col justify-center items-center text-center space-y-3 ${
                   game.remoteConnected ? 'lg:col-span-7' : 'lg:col-span-5'
                 }`}
               >
-                <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#E8A838]">
+                <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#F5B82E]">
                   Code de la partie
                 </p>
                 <p
                   data-testid="tv-room-code"
-                  className="font-mono text-5xl sm:text-6xl xl:text-7xl font-extrabold tracking-[0.2em] text-[#FAF7F0] tabular-nums"
+                  className="font-mono text-5xl sm:text-6xl xl:text-7xl font-extrabold tracking-[0.2em] text-[#F8FAFC] tabular-nums"
                 >
                   {game.code}
                 </p>
-                <p className="text-sm sm:text-base text-[#B7C2BC]">
-                  <strong className="text-[#FAF7F0]">{game.settings.questionsPerTheme} questions</strong> par thème
+                <p className="text-sm sm:text-base text-[#B8C7E0]">
+                  <strong className="text-[#F8FAFC]">{game.settings.questionsPerTheme} questions</strong> par thème
                 </p>
                 {game.remoteConnected && (
-                  <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#2E9E75] pt-1">
+                  <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#10B981] pt-1">
                     <CheckCircle2 className="w-4 h-4" />
                     Télécommande connectée
                   </p>
@@ -457,11 +457,11 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               </div>
 
               <div
-                className={`rounded-2xl bg-[#1D2F28] border border-[#2E9E75]/60 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3 ${
+                className={`rounded-2xl bg-[#16294F] border border-[#10B981]/60 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3 ${
                   game.remoteConnected ? 'lg:col-span-5' : 'lg:col-span-4'
                 }`}
               >
-                <p className="font-display text-xl font-extrabold text-[#FAF7F0]">
+                <p className="font-display text-xl font-extrabold text-[#F8FAFC]">
                   Joueurs · Rejoindre
                 </p>
                 {playerInviteUrl && (
@@ -472,7 +472,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                   />
                 )}
                 {playerInviteUrl && (
-                  <p className="text-xs font-mono text-[#B7C2BC] break-all max-w-xs">
+                  <p className="text-xs font-mono text-[#B8C7E0] break-all max-w-xs">
                     {playerInviteUrl.replace(/^https?:\/\//, '')}
                   </p>
                 )}
@@ -481,9 +481,9 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               {!game.remoteConnected && (
                 <div
                   data-testid="remote-qr-card"
-                  className="lg:col-span-3 rounded-2xl bg-[#1D2F28] border border-[#E8A838]/60 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3"
+                  className="lg:col-span-3 rounded-2xl bg-[#16294F] border border-[#F5B82E]/60 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3"
                 >
-                  <p className="font-display text-lg font-extrabold text-[#E8A838] inline-flex items-center gap-1.5">
+                  <p className="font-display text-lg font-extrabold text-[#F5B82E] inline-flex items-center gap-1.5">
                     <Smartphone className="w-5 h-5" />
                     Télécommande
                   </p>
@@ -494,21 +494,21 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                       alt="QR code privé pour appairer la télécommande du présentateur"
                     />
                   )}
-                  <p className="text-xs text-[#B7C2BC] leading-snug">
+                  <p className="text-xs text-[#B8C7E0] leading-snug">
                     Scannez avec votre téléphone pour piloter la partie
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/12 p-5 sm:p-6 space-y-4">
+            <div className="rounded-2xl bg-[#16294F] border border-[#F8FAFC]/12 p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#FAF7F0] flex items-center gap-2.5">
-                  <Users className="w-6 h-6 text-[#E8A838]" />
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F8FAFC] flex items-center gap-2.5">
+                  <Users className="w-6 h-6 text-[#F5B82E]" />
                   Équipes inscrites ({game.teams.length})
                 </h2>
                 {!game.registrationOpen && (
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#E07A7A]">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#FB7185]">
                     <Lock className="w-4 h-4" />
                     Inscriptions fermées
                   </span>
@@ -516,7 +516,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               </div>
 
               {game.teams.length === 0 ? (
-                <p className="py-8 text-center text-lg text-[#B7C2BC]">
+                <p className="py-8 text-center text-lg text-[#B8C7E0]">
                   Scannez le QR code « Joueurs » pour créer votre équipe !
                 </p>
               ) : (
@@ -524,7 +524,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                   {game.teams.map((team) => (
                     <div
                       key={team.id}
-                      className="rounded-xl bg-[#14221D] border border-[#FAF7F0]/10 p-3.5 flex flex-col items-center text-center gap-2 anim-pop-in"
+                      className="rounded-xl bg-[#0F1E3A] border border-[#F8FAFC]/10 p-3.5 flex flex-col items-center text-center gap-2 anim-pop-in"
                     >
                       <AvatarSvg
                         avatar={team.avatar}
@@ -533,7 +533,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                         showClanBadge
                         label={team.name}
                       />
-                      <p className="font-display font-bold text-base text-[#FAF7F0] truncate max-w-full">
+                      <p className="font-display font-bold text-base text-[#F8FAFC] truncate max-w-full">
                         {team.name}
                       </p>
                     </div>
@@ -546,20 +546,20 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
         {/* === THEME INTRO === */}
         {phase === 'THEME_INTRO' && game.currentTheme && (
-          <div className="max-w-3xl mx-auto w-full rounded-2xl bg-[#1D2F28] p-10 sm:p-14 border border-[#FAF7F0]/16 text-center space-y-5 anim-pop-in">
+          <div className="max-w-3xl mx-auto w-full rounded-2xl bg-[#16294F] p-10 sm:p-14 border border-[#F8FAFC]/16 text-center space-y-5 anim-pop-in">
             <div
-              className="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-2xl flex items-center justify-center text-[#FAF7F0]"
+              className="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-2xl flex items-center justify-center text-[#F8FAFC]"
               style={{ backgroundColor: game.currentTheme.accentColor }}
             >
               <ThemeIcon icon={game.currentTheme.icon} className="w-16 h-16" />
             </div>
-            <p className="text-base sm:text-lg font-bold uppercase tracking-[0.16em] text-[#E8A838]">
+            <p className="text-base sm:text-lg font-bold uppercase tracking-[0.16em] text-[#F5B82E]">
               Manche {game.currentThemeIndex + 1} sur {game.settings.selectedThemeIds.length}
             </p>
-            <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-[#FAF7F0]">
+            <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-[#F8FAFC]">
               {game.currentTheme.name}
             </h1>
-            <p className="text-lg sm:text-xl text-[#B7C2BC] max-w-xl mx-auto">
+            <p className="text-lg sm:text-xl text-[#B8C7E0] max-w-xl mx-auto">
               {game.currentTheme.description}
             </p>
           </div>
@@ -575,7 +575,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               {activeQ.pointMultiplier === 2 && (
                 <div
                   data-testid="double-points-banner"
-                  className="rounded-xl bg-[#E8A838] text-[#14221D] px-6 py-3 flex items-center justify-center gap-3 anim-pop-in"
+                  className="rounded-xl bg-[#F5B82E] text-[#0F1E3A] px-6 py-3 flex items-center justify-center gap-3 anim-pop-in"
                 >
                   <Zap className="w-7 h-7 fill-current shrink-0" />
                   <span className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-wider">
@@ -585,8 +585,8 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                 </div>
               )}
               <div
-                className={`rounded-2xl bg-[#FAF7F0] text-[#1C1917] p-7 sm:p-10 space-y-6 ${
-                  activeQ.pointMultiplier === 2 ? 'ring-4 ring-[#E8A838]' : 'border border-[#FAF7F0]/20'
+                className={`rounded-2xl bg-[#F8FAFC] text-[#1C1917] p-7 sm:p-10 space-y-6 ${
+                  activeQ.pointMultiplier === 2 ? 'ring-4 ring-[#F5B82E]' : 'border border-[#F8FAFC]/20'
                 }`}
               >
                 <QuestionTimer
@@ -608,7 +608,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm sm:text-base font-bold">
                   <span className="text-[#44403C] inline-flex items-center gap-2">
-                    {activeQ.isBattle && <Swords className="w-5 h-5 text-[#D14B4B]" />}
+                    {activeQ.isBattle && <Swords className="w-5 h-5 text-[#E1495E]" />}
                     {activeQ.isBattle
                       ? activeQ.isTiebreaker
                         ? 'Battle · Question de départage'
@@ -673,16 +673,16 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                           key={team.id}
                           className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-bold transition-colors ${
                             done
-                              ? 'bg-[#1F3A31] border-[#2E9E75] text-[#FAF7F0]'
-                              : 'bg-[#1D2F28] border-[#FAF7F0]/12 text-[#B7C2BC]'
+                              ? 'bg-[#133852] border-[#10B981] text-[#F8FAFC]'
+                              : 'bg-[#16294F] border-[#F8FAFC]/12 text-[#B8C7E0]'
                           }`}
                         >
                           <AvatarSvg avatar={team.avatar} clan={team.clan} size={28} label={team.name} />
                           <span className="max-w-[140px] truncate">{team.name}</span>
                           {done ? (
-                            <Check className="w-4 h-4 text-[#2E9E75] shrink-0" />
+                            <Check className="w-4 h-4 text-[#10B981] shrink-0" />
                           ) : (
-                            <Clock className="w-3.5 h-3.5 text-[#E8A838] shrink-0" />
+                            <Clock className="w-3.5 h-3.5 text-[#F5B82E] shrink-0" />
                           )}
                         </div>
                       );
@@ -695,7 +695,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
         {/* === QUESTION REVEALED === */}
         {(phase === 'QUESTION_REVEALED' || phase === 'BATTLE_QUESTION_REVEALED') && revealedQ && (
           <div key={`tv-rev-${revealedQ.id}`} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start anim-question-enter">
-            <div className={`${phase === 'QUESTION_REVEALED' ? 'lg:col-span-7' : 'lg:col-span-12 max-w-4xl mx-auto w-full'} rounded-2xl bg-[#FAF7F0] text-[#1C1917] p-7 sm:p-9 space-y-5`}>
+            <div className={`${phase === 'QUESTION_REVEALED' ? 'lg:col-span-7' : 'lg:col-span-12 max-w-4xl mx-auto w-full'} rounded-2xl bg-[#F8FAFC] text-[#1C1917] p-7 sm:p-9 space-y-5`}>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[#44403C]">
                 <span>
                   {revealedQ.isBattle
@@ -713,7 +713,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                     </span>
                   )}
                   {revealedQ.pointMultiplier === 2 && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#E8A838] text-[#14221D] px-2.5 py-1 text-xs font-extrabold uppercase">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#F5B82E] text-[#0F1E3A] px-2.5 py-1 text-xs font-extrabold uppercase">
                       <Zap className="w-3.5 h-3.5 fill-current" />
                       Points ×2
                     </span>
@@ -733,13 +733,13 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                       key={idx}
                       className={`rounded-xl px-4 py-4 flex items-center gap-3 border-2 ${
                         isCorrect
-                          ? 'bg-[#D6F0E4] border-[#1F8A70] text-[#0E3F33]'
+                          ? 'bg-[#D6F0E4] border-[#047857] text-[#0E3F33]'
                           : 'bg-[#EDE8DD] border-transparent text-[#6B655D] opacity-65'
                       }`}
                     >
                       <span
                         className={`w-10 h-10 rounded-lg flex items-center justify-center font-display text-xl font-extrabold shrink-0 ${
-                          isCorrect ? 'bg-[#1F8A70] text-[#FAF7F0]' : 'bg-black/10 text-[#6B655D]'
+                          isCorrect ? 'bg-[#047857] text-[#F8FAFC]' : 'bg-black/10 text-[#6B655D]'
                         }`}
                       >
                         {isCorrect ? <Check className="w-6 h-6" /> : ANSWER_LETTERS[idx]}
@@ -755,12 +755,12 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               {fastestCorrect && (
                 <div
                   data-testid="tv-fastest-callout"
-                  className="rounded-xl bg-[#14221D] text-[#FAF7F0] px-4 py-2.5 flex items-center justify-between gap-3 text-sm font-bold"
+                  className="rounded-xl bg-[#0F1E3A] text-[#F8FAFC] px-4 py-2.5 flex items-center justify-between gap-3 text-sm font-bold"
                 >
-                  <span className="text-[#E8A838]">Plus rapide</span>
+                  <span className="text-[#F5B82E]">Plus rapide</span>
                   <span className="truncate">
                     {fastestCorrect.teamName} ·{' '}
-                    <span className="font-mono tabular-nums text-[#2E9E75]">
+                    <span className="font-mono tabular-nums text-[#10B981]">
                       {((fastestCorrect.responseMs ?? 0) / 1000).toFixed(1).replace('.', ',')} s
                     </span>
                   </span>
@@ -768,7 +768,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               )}
 
               <div className="rounded-xl bg-[#EDE8DD] p-4 text-base text-[#292524] leading-relaxed">
-                <strong className="text-[#14221D]">À savoir : </strong>
+                <strong className="text-[#0F1E3A]">À savoir : </strong>
                 {revealedQ.explanation}
               </div>
             </div>
@@ -789,7 +789,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
         {/* === THEME LEADERBOARD === */}
         {phase === 'THEME_LEADERBOARD' && game.currentTheme && (
           <div className="max-w-3xl mx-auto w-full space-y-4 anim-fade-up">
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#FAF7F0] text-center">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] text-center">
               Classement · {game.currentTheme.name}
             </h1>
             <LeaderboardView teams={game.teams} mode="theme" />
@@ -800,14 +800,14 @@ export const MasterPage: React.FC<MasterPageProps> = ({
         {(phase === 'PREDICTION_OPEN' || phase === 'PREDICTION_LOCKED') && battle && (
           <div className="max-w-3xl mx-auto w-full space-y-5 anim-fade-up">
             <BattleVersusCard battle={battle} teams={game.teams} />
-            <div className="rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/12 p-5 text-center space-y-1">
-              <p className="font-display text-2xl font-extrabold text-[#E8A838]">
+            <div className="rounded-2xl bg-[#16294F] border border-[#F8FAFC]/12 p-5 text-center space-y-1">
+              <p className="font-display text-2xl font-extrabold text-[#F5B82E]">
                 {phase === 'PREDICTION_OPEN'
                   ? 'Faites vos pronostics sur votre téléphone !'
                   : 'Pronostics verrouillés — place au duel.'}
               </p>
               {eligiblePredictorsCount > 0 && (
-                <p className="text-base text-[#B7C2BC] tabular-nums">
+                <p className="text-base text-[#B8C7E0] tabular-nums">
                   {battle.predictionCount} / {eligiblePredictorsCount} pronostic
                   {battle.predictionCount > 1 ? 's' : ''} enregistré
                   {battle.predictionCount > 1 ? 's' : ''}
@@ -831,7 +831,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
         {phase === 'FINAL_LEADERBOARD' && (
           <div className="max-w-3xl mx-auto w-full space-y-6 anim-fade-up">
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#FAF7F0] text-center">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] text-center">
               Classement général final
             </h1>
             <LeaderboardView teams={game.teams} mode="overall" />

@@ -26,8 +26,8 @@ export const QrCodeImage: React.FC<QrCodeImageProps> = ({
       width: size * 2,
       margin: 1,
       color: {
-        dark: '#14221D',
-        light: '#FAF7F0',
+        dark: '#0F1E3A',
+        light: '#F8FAFC',
       },
       errorCorrectionLevel: 'M',
     })
@@ -45,7 +45,7 @@ export const QrCodeImage: React.FC<QrCodeImageProps> = ({
   if (!dataUrl) {
     return (
       <div
-        className={`rounded-2xl bg-[#FAF7F0]/15 border border-[#FAF7F0]/12 ${className}`}
+        className={`rounded-2xl bg-[#F8FAFC]/15 border border-[#F8FAFC]/12 ${className}`}
         style={{ width: size, height: size }}
         aria-label={alt}
       />
@@ -58,7 +58,7 @@ export const QrCodeImage: React.FC<QrCodeImageProps> = ({
       width={size}
       height={size}
       alt={alt}
-      className={`rounded-2xl bg-[#FAF7F0] p-2 block ${className}`}
+      className={`rounded-2xl bg-[#F8FAFC] p-2 block ${className}`}
     />
   );
 };
