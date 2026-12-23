@@ -115,8 +115,10 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
 
       {step === 'INTRO' && (
         <div className="relative z-10 py-10 space-y-4 anim-pop-in">
-          <div className="w-20 h-20 mx-auto rounded-2xl bg-[#F5B82E]/18 border border-[#F5B82E]/40 flex items-center justify-center anim-crown">
-            <Crown className="w-10 h-10 text-[#F5B82E]" />
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-[#F5B82E]/18 border border-[#F5B82E]/40 flex items-center justify-center anim-crown-land">
+            <div className="anim-crown-float" style={{ animationDelay: '720ms' }}>
+              <Crown className="w-10 h-10 text-[#F5B82E]" />
+            </div>
           </div>
           <p className="text-[#B8C7E0] max-w-md mx-auto text-base sm:text-lg">
             Toutes les manches sont terminées. Roulement de tambour avant la révélation !
@@ -150,7 +152,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                   </p>
                 </div>
                 <div
-                  className="relative overflow-hidden w-full h-24 sm:h-30 rounded-t-xl flex flex-col items-center justify-center text-[#0B1426] anim-podium-rise shadow-[0_-8px_24px_rgba(203,213,225,0.22)]"
+                  className="relative overflow-hidden gpu-clip w-full h-24 sm:h-30 rounded-t-xl flex flex-col items-center justify-center text-[#0B1426] anim-podium-rise shadow-[0_-8px_24px_rgba(203,213,225,0.22)]"
                   style={{
                     background: 'linear-gradient(180deg, #E2E8F0 0%, #94A3B8 100%)',
                     animationDelay: `${secondDelayMs}ms`,
@@ -181,12 +183,15 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
             {showFirst && first ? (
               <div className="flex flex-col items-center gap-2 w-full">
                 <div
-                  className="anim-crown"
-                  style={{
-                    animationDelay: `${firstDelayMs + 340}ms, ${firstDelayMs + 1060}ms`,
-                  }}
+                  className="anim-crown-land"
+                  style={{ animationDelay: `${firstDelayMs + 340}ms` }}
                 >
-                  <Crown className="w-9 h-9 text-[#F5B82E] drop-shadow-[0_4px_12px_rgba(245,184,46,0.55)]" aria-hidden="true" />
+                  <div
+                    className="anim-crown-float"
+                    style={{ animationDelay: `${firstDelayMs + 1060}ms` }}
+                  >
+                    <Crown className="w-9 h-9 text-[#F5B82E] drop-shadow-[0_4px_12px_rgba(245,184,46,0.55)]" aria-hidden="true" />
+                  </div>
                 </div>
                 <div
                   className="flex flex-col items-center gap-1.5 w-full anim-podium-avatar"
@@ -208,7 +213,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                   </p>
                 </div>
                 <div
-                  className="relative overflow-hidden w-full h-34 sm:h-44 rounded-t-xl flex flex-col items-center justify-center text-[#0B1426] anim-podium-rise shadow-[0_-10px_34px_rgba(245,184,46,0.38)]"
+                  className="relative overflow-hidden gpu-clip w-full h-34 sm:h-44 rounded-t-xl flex flex-col items-center justify-center text-[#0B1426] anim-podium-rise shadow-[0_-10px_34px_rgba(245,184,46,0.38)]"
                   style={{
                     background: 'linear-gradient(180deg, #FCD34D 0%, #F59E0B 100%)',
                     animationDelay: `${firstDelayMs}ms`,
@@ -257,7 +262,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                   </p>
                 </div>
                 <div
-                  className="relative overflow-hidden w-full h-18 sm:h-22 rounded-t-xl flex flex-col items-center justify-center text-[#F8FAFC] anim-podium-rise shadow-[0_-6px_18px_rgba(217,119,6,0.28)]"
+                  className="relative overflow-hidden gpu-clip w-full h-18 sm:h-22 rounded-t-xl flex flex-col items-center justify-center text-[#F8FAFC] anim-podium-rise shadow-[0_-6px_18px_rgba(217,119,6,0.28)]"
                   style={{
                     background: 'linear-gradient(180deg, #E2945D 0%, #B45309 100%)',
                     animationDelay: `${thirdDelayMs}ms`,

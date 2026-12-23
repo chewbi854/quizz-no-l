@@ -91,17 +91,23 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = React.memo(({
       className="absolute left-1 right-1"
       style={{
         height: `${ROW_HEIGHT}px`,
+        WebkitTransform: `translate3d(0, ${translateY}px, 0) scale(${scale})`,
         transform: `translate3d(0, ${translateY}px, 0) scale(${scale})`,
+        WebkitBackfaceVisibility: 'hidden',
+        backfaceVisibility: 'hidden',
         opacity,
         zIndex,
         willChange: shouldAnimate ? 'transform, opacity' : 'auto',
+        WebkitTransition: shouldAnimate
+          ? `-webkit-transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.34, 1.32, 0.64, 1) ${slideDelayMs}ms, opacity 420ms ease ${slideDelayMs}ms`
+          : 'none',
         transition: shouldAnimate
           ? `transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.34, 1.32, 0.64, 1) ${slideDelayMs}ms, opacity 420ms ease ${slideDelayMs}ms`
           : 'none',
       }}
     >
       <div
-        className={`relative h-full w-full flex items-center gap-3 rounded-xl px-3 sm:px-4 border overflow-hidden transition-colors duration-300 ${surfaceClass} ${
+        className={`relative h-full w-full flex items-center gap-3 rounded-xl px-3 sm:px-4 border overflow-hidden gpu-clip transition-colors duration-300 ${surfaceClass} ${
           shouldAnimate && overtook && !isBefore ? 'anim-overtake-pop' : ''
         }`}
         style={
@@ -270,6 +276,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
     shouldAnimate ? 'before' : 'after'
   );
   const lastSoundKeyRef = useRef<string>('');
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const overtakeInfo = useMemo(
     () => detectLeaderboardOvertake(sorted, maxVisible),
@@ -296,10 +303,12 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
     let raf2 = 0;
     let timer = 0;
 
-    // Guarantee at least one painted frame at "before" coordinates so CSS transitions never skip
+    // Guarantee painted "before" frame + synchronous reflow so Safari/Firefox never coalesce transforms
     raf1 = window.requestAnimationFrame(() => {
+      void listRef.current?.offsetHeight;
       raf2 = window.requestAnimationFrame(() => {
         timer = window.setTimeout(() => {
+          void listRef.current?.offsetHeight;
           setPhase('after');
           fireOvertakeSoundOnce();
         }, BEAT_DELAY_MS);
@@ -353,7 +362,8 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
       </div>
 
       <div
-        className="relative overflow-hidden -mx-1"
+        ref={listRef}
+        className="relative overflow-hidden gpu-clip -mx-1"
         style={{ height: `${containerHeight}px` }}
       >
         {animatedRows.map((team, idx) => {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppHeader } from './components/common/AppHeader.tsx';
+import { useBuildVersionSync } from './hooks/useBuildVersionSync.ts';
 import { usePreferences } from './hooks/usePreferences.ts';
 import { useRoute } from './hooks/useRoute.ts';
 import { useSocketConnection } from './hooks/useSocketConnection.ts';
@@ -9,6 +10,7 @@ import { PlayerPage } from './pages/PlayerPage.tsx';
 import { RemotePage } from './pages/RemotePage.tsx';
 
 export default function App() {
+  useBuildVersionSync();
   const { route, navigate, queryParams, hashParams } = useRoute();
   const { status, serverOffsetMs } = useSocketConnection();
   const { soundEnabled, reducedMotion, toggleSound, toggleReducedMotion } = usePreferences();

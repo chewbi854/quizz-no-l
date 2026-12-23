@@ -4,11 +4,35 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+const BUILD_ID =
+  process.env.COMMIT_REF ||
+  process.env.BUILD_ID ||
+  process.env.DEPLOY_ID ||
+  new Date().toISOString();
+
+export default defineConfig(({command}) => {
+  const effectiveBuildId = command === 'build' ? BUILD_ID : 'dev';
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(effectiveBuildId),
+    },
+    build: {
+      target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+    },
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'emit-version-json',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'version.json',
+            source: JSON.stringify({buildId: effectiveBuildId}),
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

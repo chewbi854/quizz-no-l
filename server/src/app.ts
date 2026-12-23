@@ -75,6 +75,18 @@ export function createQuizBattleServer(): {
     });
   });
 
+  app.get('/version.json', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    const buildId =
+      process.env.COMMIT_REF ||
+      process.env.BUILD_ID ||
+      process.env.DEPLOY_ID ||
+      'dev';
+    res.status(200).json({ buildId });
+  });
+
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
     cors: {
