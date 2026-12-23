@@ -1,4 +1,5 @@
 import {
+  computeAutoQuestionsPerTheme,
   DEFAULT_BATTLE_BONUS,
   DEFAULT_BATTLE_QUESTIONS,
   DEFAULT_PREDICTION_BONUS,
@@ -31,6 +32,7 @@ import {
   generateRoomCode,
   generateSecureToken,
   getBasePoints,
+  pickBattleQuestions,
   pickThemeQuestions,
   safeTokenEquals,
   scoreQuestion,
@@ -92,6 +94,8 @@ interface InternalGame {
   code: string;
   masterToken: string;
   masterSocketId: string | null;
+  displaySocketIds: Set<string>;
+  remoteSocketIds: Set<string>;
   phase: GamePhase;
   registrationOpen: boolean;
   started: boolean;
@@ -421,6 +425,7 @@ export class GameManager {
       podiumStep: game.podiumStep,
       history: game.history.map((h) => ({ ...h })),
       updatedAt: game.updatedAt,
+      remoteConnected: game.remoteSocketIds.size > 0,
       myTeamId: forTeamId,
       myAnswerIndex: myAnswer ? myAnswer.selectedIndex : null,
       myLastResult,
@@ -480,6 +485,16 @@ export class GameManager {
     return this.games.get(code.trim().toUpperCase())?.masterSocketId ?? null;
   }
 
+  public getDisplaySocketIds(code: string): string[] {
+    const game = this.games.get(code.trim().toUpperCase());
+    return game ? Array.from(game.displaySocketIds) : [];
+  }
+
+  public getRemoteSocketIds(code: string): string[] {
+    const game = this.games.get(code.trim().toUpperCase());
+    return game ? Array.from(game.remoteSocketIds) : [];
+  }
+
   public createGame(masterSocketId: string): { code: string; masterToken: string; state: MasterGameState } {
     const code = generateRoomCode(new Set(this.games.keys()));
     const masterToken = generateSecureToken();
@@ -489,6 +504,8 @@ export class GameManager {
       code,
       masterToken,
       masterSocketId,
+      displaySocketIds: new Set(),
+      remoteSocketIds: new Set(),
       phase: 'LOBBY',
       registrationOpen: true,
       started: false,
@@ -539,11 +556,30 @@ export class GameManager {
     return this.getMasterState(game.code);
   }
 
+  public connectDisplay(code: string, masterToken: string, socketId: string): PublicGameState {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    game.remoteSocketIds.delete(socketId);
+    game.displaySocketIds.add(socketId);
+    game.updatedAt = Date.now();
+    return this.getPublicState(game.code);
+  }
+
+  public connectRemote(code: string, masterToken: string, socketId: string): MasterGameState {
+    const game = this.requireGame(code);
+    this.assertMaster(game, masterToken);
+    game.displaySocketIds.delete(socketId);
+    game.remoteSocketIds.add(socketId);
+    game.masterSocketId = socketId;
+    game.updatedAt = Date.now();
+    return this.getMasterState(game.code);
+  }
+
   public joinTeam(
     params: {
       code: string;
       teamName: string;
-      member1: string;
+      member1?: string;
       member2?: string;
       avatar: AvatarConfig;
       clan: ClanConfig;
@@ -570,9 +606,13 @@ export class GameManager {
 
     const teamId = `team_${generateSecureToken().slice(0, 12)}`;
     const teamToken = generateSecureToken();
-    const members = params.member2 && params.member2.trim().length > 0
-      ? [params.member1.trim(), params.member2.trim()]
-      : [params.member1.trim()];
+    const members: string[] = [];
+    if (params.member1 && params.member1.trim().length > 0) {
+      members.push(params.member1.trim());
+    }
+    if (params.member2 && params.member2.trim().length > 0) {
+      members.push(params.member2.trim());
+    }
 
     const team: InternalTeam = {
       id: teamId,
@@ -601,6 +641,9 @@ export class GameManager {
     };
 
     game.teams.set(teamId, team);
+    if (!game.started) {
+      game.settings.questionsPerTheme = computeAutoQuestionsPerTheme(game.teams.size);
+    }
     this.refreshRanks(game);
     game.updatedAt = Date.now();
 
@@ -627,9 +670,15 @@ export class GameManager {
     };
   }
 
-  public handleSocketDisconnect(socketId: string): Array<{ code: string; role: 'master' | 'team'; teamId?: string }> {
-    const affected: Array<{ code: string; role: 'master' | 'team'; teamId?: string }> = [];
+  public handleSocketDisconnect(socketId: string): Array<{ code: string; role: 'master' | 'remote' | 'display' | 'team'; teamId?: string }> {
+    const affected: Array<{ code: string; role: 'master' | 'remote' | 'display' | 'team'; teamId?: string }> = [];
     for (const game of this.games.values()) {
+      if (game.remoteSocketIds.delete(socketId)) {
+        affected.push({ code: game.code, role: 'remote' });
+      }
+      if (game.displaySocketIds.delete(socketId)) {
+        affected.push({ code: game.code, role: 'display' });
+      }
       if (game.masterSocketId === socketId) {
         game.masterSocketId = null;
         affected.push({ code: game.code, role: 'master' });
@@ -670,6 +719,9 @@ export class GameManager {
     if (game.battle) {
       game.battle.predictionsByTeam.delete(teamId);
       game.battle.tiedCandidateIds = game.battle.tiedCandidateIds.filter((id) => id !== teamId);
+    }
+    if (!game.started) {
+      game.settings.questionsPerTheme = computeAutoQuestionsPerTheme(game.teams.size);
     }
     this.refreshRanks(game);
     const activePhase =
@@ -740,6 +792,7 @@ export class GameManager {
 
     game.registrationOpen = false;
     game.started = true;
+    game.settings.questionsPerTheme = computeAutoQuestionsPerTheme(game.teams.size);
     this.prepareTheme(game, 0);
   }
 
@@ -1013,7 +1066,7 @@ export class GameManager {
     const t2 = game.teams.get(f2)!;
 
     const pool = getQuestionsByTheme(theme.id);
-    const battleQuestions = pickThemeQuestions(
+    const battleQuestions = pickBattleQuestions(
       pool,
       game.usedQuestionIds,
       game.settings.battleQuestionsCount
@@ -1023,7 +1076,7 @@ export class GameManager {
     const queue =
       battleQuestions.length > 0
         ? battleQuestions
-        : pickThemeQuestions(pool, new Set(), game.settings.battleQuestionsCount);
+        : pickBattleQuestions(pool, new Set(), game.settings.battleQuestionsCount);
 
     game.battle = {
       themeId: theme.id,
@@ -1170,8 +1223,8 @@ export class GameManager {
       throw new GameError('NO_BATTLE', 'Aucune Battle active.');
     }
     const pool = getQuestionsByTheme(game.battle.themeId);
-    const picked = pickThemeQuestions(pool, game.usedQuestionIds, 1);
-    const question = picked[0] ?? pickThemeQuestions(pool, new Set(), 1)[0];
+    const picked = pickBattleQuestions(pool, game.usedQuestionIds, 1);
+    const question = picked[0] ?? pickBattleQuestions(pool, new Set(), 1)[0];
     if (!question) {
       throw new GameError('NO_QUESTION', 'Aucune question de départage disponible.');
     }

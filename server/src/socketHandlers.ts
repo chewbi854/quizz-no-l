@@ -51,15 +51,28 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
   pruneTimer.unref?.();
 
   function emitGameUpdate(code: string): void {
-    const masterSocketId = manager.getMasterSocketId(code);
-    if (masterSocketId && manager.hasGame(code)) {
-      io.to(masterSocketId).emit('game:masterState', manager.getMasterState(code));
+    if (!manager.hasGame(code)) return;
+
+    const remoteIds = new Set(manager.getRemoteSocketIds(code));
+    const displayIds = new Set(manager.getDisplaySocketIds(code));
+    const masterState = manager.getMasterState(code);
+    const displayState = manager.getPublicState(code);
+
+    for (const sid of remoteIds) {
+      io.to(sid).emit('game:masterState', masterState);
+    }
+
+    for (const sid of displayIds) {
+      io.to(sid).emit('game:displayState', displayState);
+    }
+
+    const legacyMasterSocketId = manager.getMasterSocketId(code);
+    if (legacyMasterSocketId && !remoteIds.has(legacyMasterSocketId) && !displayIds.has(legacyMasterSocketId)) {
+      io.to(legacyMasterSocketId).emit('game:masterState', masterState);
     }
 
     for (const { teamId, socketId } of manager.getTeamSockets(code)) {
-      if (manager.hasGame(code)) {
-        io.to(socketId).emit('game:state', manager.getPublicState(code, teamId));
-      }
+      io.to(socketId).emit('game:state', manager.getPublicState(code, teamId));
     }
   }
 
@@ -125,6 +138,35 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
         const parsed = masterAuthSchema.parse(payload);
         const state = manager.reconnectMaster(parsed.code, parsed.masterToken, socket.id);
         socket.join(`master:${parsed.code}`);
+        safeAck(ack, { ok: true, data: state });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('master:connectDisplay', (payload: unknown, ack?: unknown) => {
+      try {
+        if (!lookupLimiter.allow(`drec:${clientKey}`)) {
+          return safeAck(ack, { ok: false, code: 'RATE_LIMIT', error: 'Trop de tentatives.' });
+        }
+        const parsed = masterAuthSchema.parse(payload);
+        const state = manager.connectDisplay(parsed.code, parsed.masterToken, socket.id);
+        socket.join(`display:${parsed.code}`);
+        safeAck(ack, { ok: true, data: state });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('master:connectRemote', (payload: unknown, ack?: unknown) => {
+      try {
+        if (!lookupLimiter.allow(`rrec:${clientKey}`)) {
+          return safeAck(ack, { ok: false, code: 'RATE_LIMIT', error: 'Trop de tentatives.' });
+        }
+        const parsed = masterAuthSchema.parse(payload);
+        const state = manager.connectRemote(parsed.code, parsed.masterToken, socket.id);
+        socket.join(`master:${parsed.code}`);
+        emitGameUpdate(parsed.code);
         safeAck(ack, { ok: true, data: state });
       } catch (err) {
         safeAck(ack, formatError(err));
@@ -364,11 +406,16 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
     socket.on('master:closeGame', (payload: unknown, ack?: unknown) => {
       try {
         const parsed = masterAuthSchema.parse(payload);
+        const displayIds = manager.getDisplaySocketIds(parsed.code);
+        const remoteIds = manager.getRemoteSocketIds(parsed.code);
         const teamSockets = manager.closeGame(parsed.code, parsed.masterToken);
-        for (const sid of teamSockets) {
-          io.to(sid).emit('game:closed', {
-            message: 'Le maître de jeu a clôturé la partie. Merci d’avoir joué !',
-          });
+        const closedPayload = {
+          message: 'Le maître de jeu a clôturé la partie. Merci d’avoir joué !',
+        };
+        for (const sid of [...teamSockets, ...displayIds, ...remoteIds]) {
+          if (sid !== socket.id) {
+            io.to(sid).emit('game:closed', closedPayload);
+          }
         }
         safeAck(ack, { ok: true });
       } catch (err) {
@@ -463,7 +510,7 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
     socket.on('disconnect', () => {
       const affected = manager.handleSocketDisconnect(socket.id);
       for (const item of affected) {
-        if (item.role === 'team' && manager.hasGame(item.code)) {
+        if ((item.role === 'team' || item.role === 'remote') && manager.hasGame(item.code)) {
           emitGameUpdate(item.code);
         }
       }

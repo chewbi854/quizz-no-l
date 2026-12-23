@@ -303,3 +303,45 @@ export function pickThemeQuestions(
 
   return picked.sort((a, b) => difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty]);
 }
+
+/**
+ * Selects up to `count` unused questions for Battle duels and tiebreakers,
+ * drawing randomly strictly from hardest tiers first: expert -> difficile -> moyen -> facile.
+ */
+export function pickBattleQuestions(
+  pool: QuestionData[],
+  usedIds: Set<string>,
+  count: number
+): QuestionData[] {
+  if (count <= 0) return [];
+  const available = pool.filter((q) => !usedIds.has(q.id));
+  if (available.length === 0) return [];
+
+  const byDiff: Record<Difficulty, QuestionData[]> = {
+    facile: [],
+    moyen: [],
+    difficile: [],
+    expert: [],
+  };
+  for (const q of available) {
+    byDiff[q.difficulty].push(q);
+  }
+  for (const diff of Object.keys(byDiff) as Difficulty[]) {
+    const arr = byDiff[diff];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = crypto.randomInt(i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  const priority: Difficulty[] = ['expert', 'difficile', 'moyen', 'facile'];
+  const picked: QuestionData[] = [];
+  for (const tier of priority) {
+    while (picked.length < count && byDiff[tier].length > 0) {
+      picked.push(byDiff[tier].shift()!);
+    }
+    if (picked.length >= count) break;
+  }
+
+  return picked;
+}

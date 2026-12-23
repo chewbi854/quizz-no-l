@@ -1,4 +1,5 @@
 const MASTER_SESSION_KEY = 'qb_master_session_v1';
+const REMOTE_SESSION_KEY = 'qb_remote_session_v1';
 const PLAYER_SESSION_KEY = 'qb_player_session_v1';
 const PREFS_KEY = 'qb_prefs_v1';
 const PUBLIC_APP_URL_KEY = 'qb_public_app_url_v1';
@@ -149,6 +150,28 @@ export function saveMasterSession(session: StoredMasterSession | null): void {
 export function loadMasterSession(): StoredMasterSession | null {
   try {
     const parsed = safeParse<StoredMasterSession>(localStorage.getItem(MASTER_SESSION_KEY));
+    if (parsed?.code && parsed?.masterToken) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRemoteSession(session: StoredMasterSession | null): void {
+  try {
+    if (!session) {
+      localStorage.removeItem(REMOTE_SESSION_KEY);
+    } else {
+      localStorage.setItem(REMOTE_SESSION_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+export function loadRemoteSession(): StoredMasterSession | null {
+  try {
+    const parsed = safeParse<StoredMasterSession>(localStorage.getItem(REMOTE_SESSION_KEY));
     if (parsed?.code && parsed?.masterToken) return parsed;
     return null;
   } catch {

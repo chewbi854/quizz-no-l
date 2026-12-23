@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_AVATAR, DEFAULT_CLAN } from '../../shared/index.ts';
+import { computeAutoQuestionsPerTheme, DEFAULT_AVATAR, DEFAULT_CLAN } from '../../shared/index.ts';
 import { GameError, GameManager } from './gameManager.ts';
 import {
   computePredictionWinners,
   determineBattleWinner,
   generateRoomCode,
+  pickBattleQuestions,
+  pickThemeQuestions,
   scoreQuestion,
   selectBattleFinalists,
   sortTeamsByOverallRank,
 } from './gameLogic.ts';
-import { QUESTION_BANK } from './questionBank.ts';
+import { getAvailableThemes, getQuestionsByTheme, QUESTION_BANK } from './questionBank.ts';
 
 test('generateRoomCode produces unique 6-char unambiguous codes', () => {
   const existing = new Set<string>();
@@ -184,10 +186,12 @@ test('full authoritative GameManager lifecycle protects answers, double submits,
   });
 
   gm.startGame(code, masterToken);
+  // Auto question count for 3 teams is 4
+  assert.equal(gm.getPublicState(code).settings.questionsPerTheme, 4);
 
   // Registration is now closed
   assert.throws(
-    () => gm.joinTeam({ code, teamName: 'Late', member1: 'Paul', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's5'),
+    () => gm.joinTeam({ code, teamName: 'Late', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's5'),
     (err: unknown) => err instanceof GameError
   );
 
@@ -226,15 +230,19 @@ test('full authoritative GameManager lifecycle protects answers, double submits,
   assert.equal(scoreAfterQ1, scoreAfterDoubleReveal);
   assert.ok(scoreAfterQ1 > 0);
 
-  // Launch Q2
-  gm.launchNextQuestion(code, masterToken);
-  const q2Id = gm.getPublicState(code).currentQuestion!.id;
-  const q2Answer = QUESTION_BANK.find((q) => q.id === q2Id)!.correctIndex;
-  assert.notEqual(q1Id, q2Id);
-  gm.submitAnswer(code, t1.teamToken, q2Id, q2Answer);
-  gm.submitAnswer(code, t2.teamToken, q2Id, q2Answer);
-  gm.closeAnswers(code, masterToken);
-  gm.revealAnswer(code, masterToken);
+  // Launch Q2, Q3, Q4 (auto questionsPerTheme = 4 for 3 teams)
+  const seenIds = new Set([q1Id]);
+  for (let i = 2; i <= 4; i += 1) {
+    gm.launchNextQuestion(code, masterToken);
+    const qId = gm.getPublicState(code).currentQuestion!.id;
+    const qAnswer = QUESTION_BANK.find((q) => q.id === qId)!.correctIndex;
+    assert.equal(seenIds.has(qId), false);
+    seenIds.add(qId);
+    gm.submitAnswer(code, t1.teamToken, qId, qAnswer);
+    gm.submitAnswer(code, t2.teamToken, qId, qAnswer);
+    gm.closeAnswers(code, masterToken);
+    gm.revealAnswer(code, masterToken);
+  }
 
   gm.showThemeLeaderboard(code, masterToken);
   gm.startBattlePredictions(code, masterToken);
@@ -253,7 +261,9 @@ test('full authoritative GameManager lifecycle protects answers, double submits,
   gm.startBattleIntro(code, masterToken);
 
   gm.launchNextBattleQuestion(code, masterToken);
-  const bqId = gm.getPublicState(code).currentQuestion!.id;
+  const bq = gm.getPublicState(code).currentQuestion!;
+  assert.equal(bq.difficulty, 'expert');
+  const bqId = bq.id;
   const bqAnswer = QUESTION_BANK.find((q) => q.id === bqId)!.correctIndex;
   gm.submitAnswer(code, t1.teamToken, bqId, bqAnswer);
   gm.submitAnswer(code, t2.teamToken, bqId, (bqAnswer + 1) % 4);
@@ -376,5 +386,124 @@ test('server countdown timer closes and reveals automatically on timeout', async
   assert.equal(transitionFired, true);
   assert.equal(after.phase, 'QUESTION_REVEALED');
   assert.equal(after.closedReason, 'timeout');
+  gm.closeGame(code, masterToken);
+});
+
+test('expanded question bank has 100+ unique valid questions per theme and 20+ expert questions each', () => {
+  const themes = getAvailableThemes();
+  assert.equal(themes.length, 10);
+
+  const seenIds = new Set<string>();
+  const seenPrompts = new Set<string>();
+  const themeIdSet = new Set(themes.map((t) => t.id));
+
+  for (const theme of themes) {
+    assert.ok(theme.questionCount >= 100, `Theme ${theme.id} only has ${theme.questionCount} questions`);
+    const questions = getQuestionsByTheme(theme.id);
+    assert.equal(questions.length, theme.questionCount);
+    const expertCount = questions.filter((q) => q.difficulty === 'expert').length;
+    assert.ok(expertCount >= 20, `Theme ${theme.id} only has ${expertCount} expert questions`);
+  }
+
+  for (const q of QUESTION_BANK) {
+    assert.ok(themeIdSet.has(q.themeId), `Unknown themeId ${q.themeId}`);
+    assert.equal(seenIds.has(q.id), false, `Duplicate question id: ${q.id}`);
+    seenIds.add(q.id);
+
+    const normalizedPrompt = q.prompt.trim().toLowerCase().replace(/\s+/g, ' ');
+    assert.equal(seenPrompts.has(normalizedPrompt), false, `Duplicate prompt: ${q.prompt}`);
+    seenPrompts.add(normalizedPrompt);
+
+    assert.equal(q.choices.length, 4, `Question ${q.id} must have 4 choices`);
+    const choiceSet = new Set(q.choices.map((c) => c.trim().toLowerCase()));
+    assert.equal(choiceSet.size, 4, `Question ${q.id} has duplicate choices: ${q.choices.join(' | ')}`);
+    assert.ok(q.correctIndex >= 0 && q.correctIndex <= 3, `Invalid correctIndex for ${q.id}`);
+    assert.ok(q.explanation.trim().length > 0, `Empty explanation for ${q.id}`);
+    assert.doesNotMatch(q.prompt, /(?:^|\s)de le(?:\s|$)|(?:^|\s)de les(?:\s|$)|Non —|\? \(|acteurs\/membre|[\u4e00-\u9fff]/i);
+  }
+});
+
+test('pickBattleQuestions draws exclusively expert first, then difficile, and never facile when harder exist', () => {
+  const pool = getQuestionsByTheme('geographie');
+  const firstPick = pickBattleQuestions(pool, new Set(), 5);
+  assert.equal(firstPick.length, 5);
+  assert.ok(firstPick.every((q) => q.difficulty === 'expert'));
+
+  // Mark all expert questions used -> should fall back strictly to difficile
+  const usedExpert = new Set(pool.filter((q) => q.difficulty === 'expert').map((q) => q.id));
+  const secondPick = pickBattleQuestions(pool, usedExpert, 5);
+  assert.equal(secondPick.length, 5);
+  assert.ok(secondPick.every((q) => q.difficulty === 'difficile'));
+
+  // Confirm pickThemeQuestions still progresses facile -> moyen -> difficile -> expert
+  const themePick = pickThemeQuestions(pool, new Set(), 8);
+  const rank: Record<string, number> = { facile: 0, moyen: 1, difficile: 2, expert: 3 };
+  for (let i = 1; i < themePick.length; i += 1) {
+    assert.ok(rank[themePick[i - 1].difficulty] <= rank[themePick[i].difficulty]);
+  }
+});
+
+test('computeAutoQuestionsPerTheme scales automatically with team count', () => {
+  assert.equal(computeAutoQuestionsPerTheme(0), 4);
+  assert.equal(computeAutoQuestionsPerTheme(2), 4);
+  assert.equal(computeAutoQuestionsPerTheme(3), 4);
+  assert.equal(computeAutoQuestionsPerTheme(4), 5);
+  assert.equal(computeAutoQuestionsPerTheme(5), 5);
+  assert.equal(computeAutoQuestionsPerTheme(6), 6);
+  assert.equal(computeAutoQuestionsPerTheme(7), 6);
+  assert.equal(computeAutoQuestionsPerTheme(8), 7);
+  assert.equal(computeAutoQuestionsPerTheme(9), 7);
+  assert.equal(computeAutoQuestionsPerTheme(10), 8);
+  assert.equal(computeAutoQuestionsPerTheme(16), 8);
+});
+
+test('joinTeam accepts team name only without member first names and auto-updates questionsPerTheme', () => {
+  const gm = new GameManager();
+  const { code, masterToken } = gm.createGame('master-solo');
+
+  const t1 = gm.joinTeam({ code, teamName: 'Les Flèches', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  const t2 = gm.joinTeam({ code, teamName: 'Les Aigles', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+  const t3 = gm.joinTeam({ code, teamName: 'Les Lions', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's3');
+  gm.joinTeam({ code, teamName: 'Les Loups', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's4');
+
+  const state4 = gm.getPublicState(code);
+  assert.equal(state4.settings.questionsPerTheme, 5);
+  assert.deepEqual(state4.teams.find((t) => t.id === t1.teamId)?.members, []);
+  assert.deepEqual(state4.teams.find((t) => t.id === t2.teamId)?.members, []);
+
+  // Removing a team recalculates automatically (4 -> 3 teams => 4 questions)
+  gm.removeTeam(code, masterToken, t3.teamId);
+  assert.equal(gm.getPublicState(code).settings.questionsPerTheme, 4);
+  gm.closeGame(code, masterToken);
+});
+
+test('connectDisplay returns sanitized state without answer leak and remoteConnected tracks phone remote', () => {
+  const gm = new GameManager();
+  const { code, masterToken } = gm.createGame('legacy-socket');
+
+  gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+
+  const displayInitial = gm.connectDisplay(code, masterToken, 'tv-display-1');
+  assert.equal(displayInitial.remoteConnected, false);
+  assert.equal('masterQuestionAnswerIndex' in displayInitial, false);
+
+  const remoteState = gm.connectRemote(code, masterToken, 'phone-remote-1');
+  assert.equal(remoteState.remoteConnected, true);
+
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+
+  const displayDuringQ = gm.connectDisplay(code, masterToken, 'tv-display-1');
+  const masterDuringQ = gm.getMasterState(code);
+  assert.equal(displayDuringQ.remoteConnected, true);
+  assert.equal('masterQuestionAnswerIndex' in displayDuringQ, false);
+  assert.equal('correctIndex' in (displayDuringQ.currentQuestion || {}), false);
+  assert.equal(typeof masterDuringQ.masterQuestionAnswerIndex, 'number');
+
+  const disconnected = gm.handleSocketDisconnect('phone-remote-1');
+  assert.ok(disconnected.some((d) => d.code === code && d.role === 'remote'));
+  assert.equal(gm.getPublicState(code).remoteConnected, false);
+
   gm.closeGame(code, masterToken);
 });

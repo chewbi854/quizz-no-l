@@ -96,8 +96,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   {isMe && <span className="ml-2 text-xs font-sans font-semibold text-[#24C8B5]">(Vous)</span>}
                 </p>
                 <p className="text-xs text-[#C5BEDF] truncate">
-                  {team.members.join(' & ')}
-                  {' · '}
+                  {team.members.length > 0 && <>{team.members.join(' & ')}{' · '}</>}
                   <span className="inline-flex items-center gap-1">
                     <Check className="w-3 h-3 inline text-[#24C8B5]" />
                     {mode === 'theme' ? team.themeCorrectCount : team.totalCorrectCount} bonne

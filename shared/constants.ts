@@ -9,6 +9,18 @@ export const DEFAULT_QUESTIONS_PER_THEME = 4;
 export const DEFAULT_QUESTION_TIMER_SECONDS = 30;
 export const QUESTION_TIMER_OPTIONS = [0, 15, 20, 30, 45, 60] as const;
 
+/**
+ * Automatically scales questions per theme with the number of participating teams
+ * so short games stay lively and larger family groups get fair progression.
+ */
+export function computeAutoQuestionsPerTheme(teamCount: number): number {
+  if (teamCount <= 3) return 4;
+  if (teamCount <= 5) return 5;
+  if (teamCount <= 7) return 6;
+  if (teamCount <= 9) return 7;
+  return 8;
+}
+
 export const DIFFICULTY_POINTS = {
   facile: 100,
   moyen: 200,

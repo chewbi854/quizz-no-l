@@ -53,8 +53,6 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
   const [joinStep, setJoinStep] = useState<JoinStep>('code');
   const [roomCode, setRoomCode] = useState(initialCode.toUpperCase().slice(0, 6));
   const [teamName, setTeamName] = useState('');
-  const [member1, setMember1] = useState('');
-  const [member2, setMember2] = useState('');
   const [avatar, setAvatar] = useState<AvatarConfig>({ ...DEFAULT_AVATAR });
   const [clan, setClan] = useState<ClanConfig>({ ...DEFAULT_CLAN });
 
@@ -220,10 +218,6 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
       setError('Choisissez un nom d’équipe d’au moins 2 caractères.');
       return;
     }
-    if (member1.trim().length < 1) {
-      setError('Indiquez le prénom du premier membre.');
-      return;
-    }
     playSound('tap', soundEnabled);
     setJoinStep('avatar');
   };
@@ -239,8 +233,6 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
     }>('team:join', {
       code: roomCode.trim().toUpperCase(),
       teamName: teamName.trim(),
-      member1: member1.trim(),
-      member2: member2.trim(),
       avatar,
       clan,
     });
@@ -347,8 +339,8 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
             {joinStep === 'code' && 'Rejoindre Quiz Battle'}
-            {joinStep === 'identity' && 'Votre équipe'}
-            {joinStep === 'avatar' && 'Personnalisez votre avatar'}
+            {joinStep === 'identity' && 'Nom de votre équipe'}
+            {joinStep === 'avatar' && 'Choisissez votre avatar'}
           </h1>
         </div>
 
@@ -407,51 +399,19 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
           <form onSubmit={handleIdentityNext} className="rounded-3xl bg-[#251B4D] p-6 sm:p-8 border border-white/10 space-y-5">
             <div className="space-y-2">
               <label htmlFor="team-name-input" className="block text-sm font-bold text-white">
-                Nom de votre équipe ou clan
+                Nom de votre équipe
               </label>
               <input
                 id="team-name-input"
                 type="text"
                 maxLength={24}
                 required
+                autoFocus
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="Ex : Les Lutins du Nord"
                 className="w-full h-14 px-4 rounded-2xl bg-[#1A1238] border-2 border-white/15 focus:border-[#24C8B5] text-white text-lg font-semibold placeholder:text-white/30 outline-none"
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label htmlFor="member1-input" className="block text-sm font-bold text-white">
-                  Prénom joueur 1
-                </label>
-                <input
-                  id="member1-input"
-                  type="text"
-                  maxLength={20}
-                  required
-                  value={member1}
-                  onChange={(e) => setMember1(e.target.value)}
-                  placeholder="Ex : Camille"
-                  className="w-full h-14 px-4 rounded-2xl bg-[#1A1238] border-2 border-white/15 focus:border-[#24C8B5] text-white text-base placeholder:text-white/30 outline-none"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="member2-input" className="block text-sm font-bold text-[#C5BEDF]">
-                  Prénom joueur 2 (optionnel)
-                </label>
-                <input
-                  id="member2-input"
-                  type="text"
-                  maxLength={20}
-                  value={member2}
-                  onChange={(e) => setMember2(e.target.value)}
-                  placeholder="Ex : Lucas"
-                  className="w-full h-14 px-4 rounded-2xl bg-[#1A1238] border-2 border-white/15 focus:border-[#24C8B5] text-white text-base placeholder:text-white/30 outline-none"
-                />
-              </div>
             </div>
 
             <div className="flex gap-3 pt-2">
@@ -467,7 +427,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 type="submit"
                 className="flex-1 min-h-[54px] rounded-2xl bg-[#24C8B5] text-[#1A1238] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition"
               >
-                Créer mon avatar
+                Choisir mon avatar
                 <ArrowRight className="w-5 h-5" />
               </button>
             </div>
@@ -564,7 +524,9 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
             <div className="space-y-1">
               <h1 className="font-display text-2xl font-extrabold text-white">Salle d’attente</h1>
               <p className="text-sm text-[#C5BEDF]">
-                {me.members.join(' & ')} — en attente du lancement par le maître de jeu.
+                {me.members.length > 0
+                  ? `${me.members.join(' & ')} — en attente du lancement.`
+                  : 'En attente du lancement de la partie.'}
               </p>
             </div>
             <button
@@ -603,7 +565,9 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                     <AvatarSvg avatar={t.avatar} clan={t.clan} size={38} label={t.name} />
                     <div className="min-w-0">
                       <p className="font-semibold text-white text-sm truncate">{t.name}</p>
-                      <p className="text-xs text-[#C5BEDF] truncate">{t.members.join(' & ')}</p>
+                      {t.members.length > 0 && (
+                        <p className="text-xs text-[#C5BEDF] truncate">{t.members.join(' & ')}</p>
+                      )}
                     </div>
                   </div>
                   <span

@@ -194,6 +194,7 @@ export interface PublicGameState {
   podiumStep: PodiumStep;
   history: GameHistoryEntry[];
   updatedAt: number;
+  remoteConnected?: boolean;
   myTeamId?: string;
   myAnswerIndex?: number | null;
   myLastResult?: TeamQuestionResult | null;

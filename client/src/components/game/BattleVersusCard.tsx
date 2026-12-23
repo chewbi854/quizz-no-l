@@ -54,7 +54,9 @@ export const BattleVersusCard: React.FC<BattleVersusCardProps> = ({
             <p className="font-display font-bold text-white text-base sm:text-lg leading-tight">
               {teamA.name}
             </p>
-            <p className="text-xs text-[#C5BEDF]">{teamA.members.join(' & ')}</p>
+            {teamA.members.length > 0 && (
+              <p className="text-xs text-[#C5BEDF]">{teamA.members.join(' & ')}</p>
+            )}
           </div>
           <p className="font-mono text-sm font-bold text-[#24C8B5] tabular-nums">
             {statsA.correctCount} bonne{statsA.correctCount > 1 ? 's' : ''}
@@ -84,7 +86,9 @@ export const BattleVersusCard: React.FC<BattleVersusCardProps> = ({
             <p className="font-display font-bold text-white text-base sm:text-lg leading-tight">
               {teamB.name}
             </p>
-            <p className="text-xs text-[#C5BEDF]">{teamB.members.join(' & ')}</p>
+            {teamB.members.length > 0 && (
+              <p className="text-xs text-[#C5BEDF]">{teamB.members.join(' & ')}</p>
+            )}
           </div>
           <p className="font-mono text-sm font-bold text-[#24C8B5] tabular-nums">
             {statsB.correctCount} bonne{statsB.correctCount > 1 ? 's' : ''}

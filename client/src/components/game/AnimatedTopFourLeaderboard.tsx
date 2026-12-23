@@ -267,15 +267,15 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#C5BEDF] truncate mt-0.5">
-                  {overtook && phase === 'after' ? (
-                    <span className="text-[#24C8B5] font-semibold">
-                      {isEntering ? 'Entre dans le Top 4' : `Passe ${formatRankFr(team.rank)}`}
-                    </span>
-                  ) : (
-                    team.members.join(' & ')
-                  )}
-                </p>
+                {overtook && phase === 'after' ? (
+                  <p className="text-xs text-[#24C8B5] font-semibold truncate mt-0.5">
+                    {isEntering ? 'Entre dans le Top 4' : `Passe ${formatRankFr(team.rank)}`}
+                  </p>
+                ) : team.members.length > 0 ? (
+                  <p className="text-xs text-[#C5BEDF] truncate mt-0.5">
+                    {team.members.join(' & ')}
+                  </p>
+                ) : null}
               </div>
 
               <div className="text-right shrink-0">
@@ -343,9 +343,11 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
                   (Vous)
                 </span>
               </p>
-              <p className="text-xs text-[#C5BEDF] truncate">
-                {myOutsideTeam.members.join(' & ')}
-              </p>
+              {myOutsideTeam.members.length > 0 && (
+                <p className="text-xs text-[#C5BEDF] truncate">
+                  {myOutsideTeam.members.join(' & ')}
+                </p>
+              )}
             </div>
             <div className="text-right shrink-0">
               <p className="font-mono text-lg font-extrabold text-[#FFB547] tabular-nums leading-none">

@@ -74,7 +74,12 @@ export const clanSchema = z.object({
 export const joinTeamSchema = z.object({
   code: roomCodeSchema,
   teamName: cleanText(2, 24),
-  member1: cleanText(1, 20),
+  member1: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .refine((s) => s.length <= 20, 'Le prénom est trop long.')
+    .optional(),
   member2: z
     .string()
     .trim()
