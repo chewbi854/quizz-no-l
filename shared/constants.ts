@@ -40,10 +40,10 @@ export const MAX_SPEED_BONUS = 100;
 export const ANSWER_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 export const ANSWER_CHOICE_STYLES = [
-  { letter: 'A', bg: '#2563EB', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#1D4ED8', border: '#1D4ED8' },
-  { letter: 'B', bg: '#F59E0B', text: '#0B1426', badgeBg: '#0B1426', badgeText: '#F8FAFC', border: '#D97706' },
-  { letter: 'C', bg: '#C81E4B', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#9F1239', border: '#9F1239' },
-  { letter: 'D', bg: '#047857', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#065F46', border: '#065F46' },
+  { letter: 'A', colorName: 'Bleu', bg: '#2563EB', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#1D4ED8', border: '#1D4ED8' },
+  { letter: 'B', colorName: 'Jaune', bg: '#FACC15', text: '#0B1426', badgeBg: '#0B1426', badgeText: '#FACC15', border: '#CA8A04' },
+  { letter: 'C', colorName: 'Rouge', bg: '#DC2626', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#991B1B', border: '#991B1B' },
+  { letter: 'D', colorName: 'Vert', bg: '#15803D', text: '#F8FAFC', badgeBg: '#F8FAFC', badgeText: '#14532D', border: '#166534' },
 ] as const;
 
 export const CLAN_COLORS = [

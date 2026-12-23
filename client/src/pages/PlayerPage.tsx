@@ -661,7 +661,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 </div>
               )}
               <div
-                className={`rounded-2xl bg-[#F8FAFC] text-[#1C1917] p-3.5 sm:p-5 space-y-2.5 ${
+                className={`rounded-2xl bg-[#F8FAFC] text-[#0F1E3A] p-3.5 sm:p-4 space-y-2 ${
                   activeQ.pointMultiplier === 2 ? 'ring-3 ring-[#F5B82E]' : ''
                 }`}
               >
@@ -676,8 +676,8 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                   paused={gameState.paused}
                   pausedRemainingMs={gameState.pausedRemainingMs}
                 />
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-[#57534E]">
+                <div className="space-y-0.5 text-center">
+                  <p className="text-xs font-bold text-[#475569]">
                     {activeQ.isBattle
                       ? activeQ.isTiebreaker
                         ? 'Question de départage'
@@ -687,21 +687,22 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                     {DIFFICULTY_LABELS[activeQ.difficulty]}
                     {!activeQ.isBattle && ` (${activeQ.basePoints} pts)`}
                   </p>
-                  <h1 className="font-display text-lg sm:text-xl font-extrabold leading-snug">
-                    {activeQ.prompt}
-                  </h1>
+                  <p className="font-display text-base sm:text-lg font-extrabold leading-snug">
+                    Regardez les propositions sur l’écran !
+                  </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5">
-                {activeQ.choices.map((choice, idx) => {
+              <div className="grid grid-cols-2 gap-3" data-testid="player-color-pad">
+                {ANSWER_CHOICE_STYLES.map((style, idx) => {
                   const chosen = gameState.myAnswerIndex === idx || submittingChoice === idx;
                   const locked = hasAnswered;
-                  const style = ANSWER_CHOICE_STYLES[idx];
                   return (
                     <button
-                      key={idx}
+                      key={style.letter}
                       type="button"
+                      data-choice-color={style.colorName.toLowerCase()}
+                      aria-label={`Réponse ${style.colorName} (${style.letter})`}
                       disabled={locked || busy || gameState.paused}
                       onClick={() => handleSubmitAnswer(idx)}
                       style={
@@ -713,27 +714,32 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                             }
                           : undefined
                       }
-                      className={`min-h-[56px] w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-bold text-[15px] sm:text-base border-2 transition-transform duration-150 ${
+                      className={`relative min-h-[148px] sm:min-h-[168px] w-full flex flex-col items-center justify-center gap-2.5 px-3 py-4 rounded-2xl font-display font-extrabold border-b-[6px] border-x-2 border-t-2 transition-transform duration-150 ${
                         locked
                           ? chosen
-                            ? 'ring-2 ring-[#F8FAFC]'
-                            : 'bg-[#16294F] text-[#B8C7E0]/60 border-[#F8FAFC]/10 opacity-55'
-                          : 'hover:brightness-105 active:scale-[0.98] disabled:opacity-60'
+                            ? 'ring-3 ring-[#F8FAFC] scale-[1.01]'
+                            : 'bg-[#16294F] text-[#B8C7E0]/55 border-[#F8FAFC]/10 opacity-45'
+                          : 'hover:brightness-105 active:scale-[0.96] active:translate-y-0.5 disabled:opacity-60'
                       }`}
                     >
                       <span
-                        className="w-8 h-8 rounded-lg flex items-center justify-center font-display font-extrabold shrink-0"
+                        className="w-11 h-11 rounded-xl flex items-center justify-center font-display text-2xl font-black shrink-0"
                         style={
                           !locked || chosen
                             ? { backgroundColor: style.badgeBg, color: style.badgeText }
                             : { backgroundColor: 'rgba(255,255,255,0.08)', color: '#B8C7E0' }
                         }
                       >
-                        {ANSWER_LETTERS[idx]}
+                        {style.letter}
                       </span>
-                      <span className="flex-1 leading-snug">{choice}</span>
+                      <span className="text-xl sm:text-2xl tracking-tight leading-none">
+                        {style.colorName}
+                      </span>
                       {chosen && hasAnswered && (
-                        <CheckCircle2 className="w-5 h-5 shrink-0" aria-label="Réponse enregistrée" />
+                        <CheckCircle2
+                          className="absolute top-2.5 right-2.5 w-6 h-6 shrink-0"
+                          aria-label="Réponse enregistrée"
+                        />
                       )}
                     </button>
                   );
@@ -741,14 +747,18 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
               </div>
 
               {hasAnswered && (
-                <div className="rounded-xl bg-[#1A352B] border border-[#10B981] p-3 text-center text-xs sm:text-sm font-semibold text-[#F8FAFC] flex items-center justify-center gap-2">
+                <div className="rounded-xl bg-[#133852] border border-[#10B981] p-3 text-center text-xs sm:text-sm font-semibold text-[#F8FAFC] flex items-center justify-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
                   <span>
+                    {typeof gameState.myAnswerIndex === 'number' && ANSWER_CHOICE_STYLES[gameState.myAnswerIndex]
+                      ? `${ANSWER_CHOICE_STYLES[gameState.myAnswerIndex].colorName} validé`
+                      : 'Validé'}
+                    {' — '}
                     {gameState.remainingAnswerCount === 0
-                      ? 'Validé — tout le monde a répondu'
+                      ? 'tout le monde a répondu'
                       : gameState.remainingAnswerCount === 1
-                        ? 'Validé — encore 1 équipe'
-                        : `Validé — encore ${gameState.remainingAnswerCount} équipes`}
+                        ? 'encore 1 équipe'
+                        : `encore ${gameState.remainingAnswerCount} équipes`}
                   </span>
                 </div>
               )}
@@ -790,9 +800,14 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
             />
           )}
 
-          <div className="rounded-2xl bg-[#F8FAFC] text-[#1C1917] p-4 sm:p-5 space-y-2.5">
-            <p className="text-xs font-bold text-[#047857]">
-              Bonne réponse : {ANSWER_LETTERS[revealedQ.correctIndex]}
+          <div className="rounded-2xl bg-[#F8FAFC] text-[#0F1E3A] p-4 sm:p-5 space-y-2.5">
+            <p className="text-xs font-bold inline-flex items-center gap-2 text-[#15803D]">
+              <span
+                className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: ANSWER_CHOICE_STYLES[revealedQ.correctIndex]?.bg }}
+                aria-hidden="true"
+              />
+              Bonne réponse : {ANSWER_CHOICE_STYLES[revealedQ.correctIndex]?.colorName} ({ANSWER_LETTERS[revealedQ.correctIndex]})
             </p>
             <p className="font-display text-lg sm:text-xl font-extrabold">
               {revealedQ.choices[revealedQ.correctIndex]}

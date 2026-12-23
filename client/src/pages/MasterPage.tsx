@@ -640,19 +640,25 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                     return (
                       <div
                         key={idx}
-                        className="rounded-xl px-5 py-5 sm:py-6 flex items-center gap-4 border"
+                        data-choice-color={style.colorName.toLowerCase()}
+                        className="rounded-xl px-5 py-5 sm:py-6 flex items-center gap-4 border-b-[5px] border-x border-t"
                         style={{
                           backgroundColor: style.bg,
                           color: style.text,
                           borderColor: style.border,
                         }}
                       >
-                        <span
-                          className="w-11 h-11 rounded-lg flex items-center justify-center font-display text-2xl font-extrabold shrink-0"
-                          style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
-                        >
-                          {ANSWER_LETTERS[idx]}
-                        </span>
+                        <div className="flex flex-col items-center shrink-0 gap-1">
+                          <span
+                            className="w-11 h-11 rounded-lg flex items-center justify-center font-display text-2xl font-black"
+                            style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
+                          >
+                            {ANSWER_LETTERS[idx]}
+                          </span>
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider leading-none opacity-95">
+                            {style.colorName}
+                          </span>
+                        </div>
                         <span className="font-display font-bold text-xl sm:text-2xl leading-snug">
                           {choice}
                         </span>
@@ -728,25 +734,34 @@ export const MasterPage: React.FC<MasterPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {revealedQ.choices.map((choice, idx) => {
                   const isCorrect = idx === revealedQ.correctIndex;
+                  const style = ANSWER_CHOICE_STYLES[idx];
                   return (
                     <div
                       key={idx}
                       className={`rounded-xl px-4 py-4 flex items-center gap-3 border-2 ${
                         isCorrect
-                          ? 'bg-[#D6F0E4] border-[#047857] text-[#0E3F33]'
-                          : 'bg-[#EDE8DD] border-transparent text-[#6B655D] opacity-65'
+                          ? 'bg-[#DCFCE7] border-[#15803D] text-[#14532D]'
+                          : 'bg-[#E2E8F0]/70 border-transparent text-[#64748B] opacity-70'
                       }`}
                     >
                       <span
-                        className={`w-10 h-10 rounded-lg flex items-center justify-center font-display text-xl font-extrabold shrink-0 ${
-                          isCorrect ? 'bg-[#047857] text-[#F8FAFC]' : 'bg-black/10 text-[#6B655D]'
-                        }`}
+                        className="w-10 h-10 rounded-lg flex items-center justify-center font-display text-xl font-extrabold shrink-0"
+                        style={
+                          isCorrect
+                            ? { backgroundColor: '#15803D', color: '#F8FAFC' }
+                            : { backgroundColor: style.bg, color: style.text, opacity: 0.7 }
+                        }
                       >
                         {isCorrect ? <Check className="w-6 h-6" /> : ANSWER_LETTERS[idx]}
                       </span>
-                      <span className="font-display font-bold text-lg sm:text-xl leading-snug">
-                        {choice}
-                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider leading-none mb-0.5 opacity-85">
+                          {style.colorName}
+                        </p>
+                        <span className="font-display font-bold text-lg sm:text-xl leading-snug block">
+                          {choice}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
