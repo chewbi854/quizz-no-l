@@ -4,11 +4,13 @@ import {
   MAX_SPEED_BONUS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
-  SPEED_BONUSES,
 } from '../../shared/constants.ts';
 import type {
+  AvatarConfig,
+  ClanConfig,
   Difficulty,
   QuestionData,
+  SpecialAward,
   TeamQuestionResult,
 } from '../../shared/types.ts';
 
@@ -69,12 +71,6 @@ export function getBasePoints(difficulty: Difficulty): number {
   return DIFFICULTY_POINTS[difficulty];
 }
 
-export function getSpeedBonus(speedRankZeroBased: number, speedBonusEnabled: boolean): number {
-  if (!speedBonusEnabled) return 0;
-  if (speedRankZeroBased < 0 || speedRankZeroBased >= SPEED_BONUSES.length) return 0;
-  return SPEED_BONUSES[speedRankZeroBased];
-}
-
 /**
  * Computes authoritative question results from server-recorded submissions.
  * Guarantees each team receives at most one result and enforces strictly decreasing speed bonuses
@@ -84,8 +80,14 @@ export function scoreQuestion(
   question: QuestionData,
   teams: Array<{ id: string; name: string }>,
   answersByTeam: Map<string, SubmittedAnswer>,
-  options: { speedBonusEnabled: boolean; isBattle: boolean; questionDurationMs?: number }
+  options: {
+    speedBonusEnabled: boolean;
+    isBattle: boolean;
+    questionDurationMs?: number;
+    pointMultiplier?: 1 | 2;
+  }
 ): TeamQuestionResult[] {
+  const multiplier: 1 | 2 = !options.isBattle && options.pointMultiplier === 2 ? 2 : 1;
   const baseValue = options.isBattle ? 0 : getBasePoints(question.difficulty);
   const durationMs =
     options.questionDurationMs && options.questionDurationMs > 0
@@ -132,6 +134,7 @@ export function scoreQuestion(
         speedBonus: 0,
         speedRank: null,
         totalEarned: 0,
+        pointMultiplier: multiplier,
         responseMs: null,
       };
     }
@@ -147,22 +150,25 @@ export function scoreQuestion(
         speedBonus: 0,
         speedRank: null,
         totalEarned: 0,
+        pointMultiplier: multiplier,
         responseMs: answer.responseMs,
       };
     }
 
     const rankZeroBased = speedRankMap.get(team.id) ?? -1;
-    const speedBonus = speedBonusMap.get(team.id) ?? 0;
+    const basePoints = baseValue * multiplier;
+    const speedBonus = (speedBonusMap.get(team.id) ?? 0) * multiplier;
 
     return {
       teamId: team.id,
       teamName: team.name,
       selectedIndex: answer.selectedIndex,
       isCorrect: true,
-      basePoints: baseValue,
+      basePoints,
       speedBonus,
       speedRank: options.isBattle ? null : rankZeroBased + 1,
-      totalEarned: baseValue + speedBonus,
+      totalEarned: basePoints + speedBonus,
+      pointMultiplier: multiplier,
       responseMs: answer.responseMs,
     };
   });
@@ -245,6 +251,75 @@ export function computePredictionWinners(
     }
   }
   return winners;
+}
+
+export interface AwardCandidateTeam {
+  id: string;
+  name: string;
+  avatar: AvatarConfig;
+  clan: ClanConfig;
+  score: number;
+  totalCorrectCount: number;
+  totalResponseMs: number;
+  bestStreak: number;
+  predictionHits: number;
+  joinedAt: number;
+}
+
+/**
+ * Computes end-of-game special awards so standout performances beyond 1st place are celebrated.
+ */
+export function computeSpecialAwards(teams: AwardCandidateTeam[]): SpecialAward[] {
+  const awards: SpecialAward[] = [];
+  if (teams.length === 0) return awards;
+
+  const bestStreakTeam = [...teams]
+    .filter((t) => t.bestStreak >= 1)
+    .sort(
+      (a, b) =>
+        b.bestStreak - a.bestStreak ||
+        b.totalCorrectCount - a.totalCorrectCount ||
+        a.totalResponseMs - b.totalResponseMs ||
+        a.joinedAt - b.joinedAt
+    )[0];
+
+  if (bestStreakTeam) {
+    awards.push({
+      id: 'best_streak',
+      title: 'Meilleure série',
+      subtitle: 'Plus longue suite de bonnes réponses',
+      teamId: bestStreakTeam.id,
+      teamName: bestStreakTeam.name,
+      valueLabel: `${bestStreakTeam.bestStreak} bonne${bestStreakTeam.bestStreak > 1 ? 's' : ''} d’affilée`,
+      avatar: bestStreakTeam.avatar,
+      clan: bestStreakTeam.clan,
+    });
+  }
+
+  const bestPredictorTeam = [...teams]
+    .filter((t) => t.predictionHits >= 1)
+    .sort(
+      (a, b) =>
+        b.predictionHits - a.predictionHits ||
+        b.score - a.score ||
+        a.totalResponseMs - b.totalResponseMs ||
+        a.joinedAt - b.joinedAt
+    )[0];
+
+  if (bestPredictorTeam) {
+    awards.push({
+      id: 'best_predictor',
+      title: 'Roi des pronostics',
+      subtitle: 'Plus grand flair sur les Battles',
+      teamId: bestPredictorTeam.id,
+      teamName: bestPredictorTeam.name,
+      valueLabel: `${bestPredictorTeam.predictionHits} bon${bestPredictorTeam.predictionHits > 1 ? 's' : ''} pronostic${bestPredictorTeam.predictionHits > 1 ? 's' : ''}`,
+      avatar: bestPredictorTeam.avatar,
+      clan: bestPredictorTeam.clan,
+    });
+  }
+
+  return awards;
 }
 
 /**

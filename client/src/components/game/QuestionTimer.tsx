@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Clock, Users } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Clock, Pause, Users } from 'lucide-react';
+import { getCountdownTickSpec } from '../../utils/audioCues.ts';
+import { playCountdownTick } from '../../utils/sound.ts';
 
 interface QuestionTimerProps {
   endsAt: number | null;
@@ -9,6 +11,9 @@ interface QuestionTimerProps {
   remainingCount: number;
   clockOffsetMs?: number;
   variant?: 'light' | 'dark';
+  playTickSound?: boolean;
+  paused?: boolean;
+  pausedRemainingMs?: number | null;
 }
 
 export const QuestionTimer: React.FC<QuestionTimerProps> = ({
@@ -19,13 +24,24 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
   remainingCount,
   clockOffsetMs = 0,
   variant = 'light',
+  playTickSound = false,
+  paused = false,
+  pausedRemainingMs = null,
 }) => {
   const [remainingMs, setRemainingMs] = useState<number>(() => {
+    if (paused && pausedRemainingMs !== null) return Math.max(0, pausedRemainingMs);
     if (!endsAt) return durationSeconds * 1000;
     return Math.max(0, endsAt - (Date.now() + clockOffsetMs));
   });
+  const tickParityRef = useRef(0);
 
   useEffect(() => {
+    if (paused) {
+      if (pausedRemainingMs !== null) {
+        setRemainingMs(Math.max(0, pausedRemainingMs));
+      }
+      return;
+    }
     if (!endsAt) {
       setRemainingMs(0);
       return;
@@ -37,47 +53,89 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
     update();
     const id = window.setInterval(update, 100);
     return () => window.clearInterval(id);
-  }, [endsAt, clockOffsetMs]);
+  }, [endsAt, clockOffsetMs, paused, pausedRemainingMs]);
 
-  const hasTimer = Boolean(endsAt && durationSeconds > 0);
+  useEffect(() => {
+    if (paused || !playTickSound || !endsAt || durationSeconds <= 0) return;
+    let cancelled = false;
+    let timerId: number | undefined;
+    tickParityRef.current = 0;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const msLeft = endsAt - (Date.now() + clockOffsetMs);
+      if (msLeft <= 0) return;
+
+      const spec = getCountdownTickSpec(msLeft);
+      if (!spec) {
+        const waitMs = Math.max(100, Math.min(250, msLeft - 4950));
+        timerId = window.setTimeout(scheduleNext, waitMs);
+        return;
+      }
+
+      playCountdownTick(spec, true, tickParityRef.current);
+      tickParityRef.current += 1;
+      timerId = window.setTimeout(scheduleNext, spec.intervalMs);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
+  }, [paused, playTickSound, endsAt, durationSeconds, clockOffsetMs]);
+
+  const hasTimer = durationSeconds > 0 && (Boolean(endsAt) || (paused && pausedRemainingMs !== null));
   const secondsLeft = hasTimer ? Math.ceil(remainingMs / 1000) : 0;
   const totalMs = Math.max(1000, durationSeconds * 1000);
   const pct = hasTimer ? Math.max(0, Math.min(100, (remainingMs / totalMs) * 100)) : 100;
 
-  const isCritical = hasTimer && secondsLeft <= 5;
-  const isWarning = hasTimer && secondsLeft > 5 && secondsLeft <= 10;
+  const isCritical = hasTimer && !paused && secondsLeft <= 5;
+  const isWarning = hasTimer && !paused && secondsLeft > 5 && secondsLeft <= 10;
 
-  const barColor = isCritical
-    ? 'bg-[#F16B73]'
-    : isWarning
-      ? 'bg-[#FFB547]'
-      : 'bg-[#24C8B5]';
+  const barColor = paused
+    ? 'bg-[#E8A838]'
+    : isCritical
+      ? 'bg-[#D14B4B]'
+      : isWarning
+        ? 'bg-[#E8A838]'
+        : 'bg-[#2E9E75]';
 
-  const textPrimary = variant === 'light' ? 'text-[#23194A]' : 'text-white';
-  const textMuted = variant === 'light' ? 'text-[#554C75]' : 'text-[#C5BEDF]';
-  const trackBg = variant === 'light' ? 'bg-[#E9E4F5]' : 'bg-white/10';
-  const timerBadgeClass = isCritical
-    ? 'bg-[#F16B73] text-white anim-timer-pulse'
-    : isWarning
-      ? 'bg-[#FFB547] text-[#23194A]'
-      : variant === 'light'
-        ? 'bg-[#30245E] text-white'
-        : 'bg-[#24C8B5] text-[#1A1238]';
+  const textPrimary = variant === 'light' ? 'text-[#1C1917]' : 'text-[#FAF7F0]';
+  const textMuted = variant === 'light' ? 'text-[#57534E]' : 'text-[#B7C2BC]';
+  const trackBg = variant === 'light' ? 'bg-[#E7E0D3]' : 'bg-[#FAF7F0]/12';
+  const timerBadgeClass = paused
+    ? 'bg-[#E8A838] text-[#14221D]'
+    : isCritical
+      ? 'bg-[#D14B4B] text-[#FAF7F0]'
+      : isWarning
+        ? 'bg-[#E8A838] text-[#14221D]'
+        : variant === 'light'
+          ? 'bg-[#14221D] text-[#FAF7F0]'
+          : 'bg-[#2E9E75] text-[#0F1A16]';
 
   const remainingLabel =
     expectedCount === 0
       ? 'En attente'
       : remainingCount === 0
-        ? 'Tout le monde a répondu !'
+        ? 'Tout le monde a répondu'
         : remainingCount === 1
-          ? 'Encore 1 équipe à répondre'
-          : `Encore ${remainingCount} équipes à répondre`;
+          ? '1 équipe restante'
+          : `${remainingCount} équipes restantes`;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold ${textPrimary}`}>
-          <Users className={`w-4 h-4 shrink-0 ${remainingCount === 0 ? 'text-[#24C8B5]' : 'text-[#6C4BEF]'}`} />
+          <Users
+            className={`w-4 h-4 shrink-0 ${
+              remainingCount === 0
+                ? 'text-[#2E9E75]'
+                : variant === 'light'
+                  ? 'text-[#14221D]'
+                  : 'text-[#E8A838]'
+            }`}
+          />
           <span>{remainingLabel}</span>
           {expectedCount > 0 && (
             <span className={`font-mono text-xs tabular-nums ${textMuted}`}>
@@ -88,12 +146,17 @@ export const QuestionTimer: React.FC<QuestionTimerProps> = ({
 
         {hasTimer ? (
           <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-mono text-sm sm:text-base font-extrabold tabular-nums transition-colors ${timerBadgeClass}`}
-            aria-label={`Temps restant : ${secondsLeft} secondes`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-sm sm:text-base font-extrabold tabular-nums transition-colors ${timerBadgeClass}`}
+            aria-label={paused ? `Chrono en pause : ${secondsLeft} secondes` : `Temps restant : ${secondsLeft} secondes`}
           >
-            <Clock className="w-4 h-4 shrink-0" />
-            <span>{secondsLeft}s</span>
+            {paused ? <Pause className="w-4 h-4 shrink-0" /> : <Clock className="w-4 h-4 shrink-0" />}
+            <span>{paused ? `PAUSE · ${secondsLeft}s` : `${secondsLeft}s`}</span>
           </div>
+        ) : paused ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8A838] text-[#14221D] font-mono text-xs font-extrabold">
+            <Pause className="w-3.5 h-3.5" />
+            PAUSE
+          </span>
         ) : (
           <span className={`text-xs font-semibold ${textMuted}`}>Sans chrono</span>
         )}

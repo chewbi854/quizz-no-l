@@ -62,11 +62,22 @@ export interface PublicTeam {
   totalCorrectCount: number;
   battleWins: number;
   predictionHits: number;
+  currentStreak: number;
+  bestStreak: number;
   rank: number;
   previousRank: number;
   themeRank: number;
   hasAnsweredCurrent: boolean;
   joinedAt: number;
+  joinedLate?: boolean;
+}
+
+export interface ScoreAdjustmentRecord {
+  teamId: string;
+  teamName: string;
+  delta: number;
+  newScore: number;
+  at: number;
 }
 
 export interface ThemeMeta {
@@ -101,6 +112,7 @@ export interface PublicQuestion {
   totalQuestions: number;
   isBattle: boolean;
   isTiebreaker?: boolean;
+  pointMultiplier?: 1 | 2;
   openedAt: number;
   durationSeconds: number;
   endsAt: number | null;
@@ -120,7 +132,9 @@ export interface TeamQuestionResult {
   speedBonus: number;
   speedRank: number | null;
   totalEarned: number;
+  pointMultiplier?: 1 | 2;
   responseMs: number | null;
+  skipped?: boolean;
 }
 
 export interface GameSettings {
@@ -173,11 +187,24 @@ export interface GameHistoryEntry {
   correctPredictors: string[];
 }
 
+export interface SpecialAward {
+  id: 'best_streak' | 'best_predictor';
+  title: string;
+  subtitle: string;
+  teamId: string;
+  teamName: string;
+  valueLabel: string;
+  avatar: AvatarConfig;
+  clan: ClanConfig;
+}
+
 export interface PublicGameState {
   code: string;
   phase: GamePhase;
   registrationOpen: boolean;
   started: boolean;
+  paused: boolean;
+  pausedRemainingMs: number | null;
   settings: GameSettings;
   availableThemes: ThemeMeta[];
   currentThemeIndex: number;
@@ -185,12 +212,15 @@ export interface PublicGameState {
   currentQuestion: PublicQuestion | null;
   revealedQuestion: RevealedQuestion | null;
   lastQuestionResults: TeamQuestionResult[] | null;
+  nextQuestionDoublePoints: boolean;
   answeredTeamIds: string[];
   expectedAnswerCount: number;
   remainingAnswerCount: number;
-  closedReason: 'manual' | 'timeout' | 'all_answered' | null;
+  closedReason: 'manual' | 'timeout' | 'all_answered' | 'skipped' | null;
+  lastScoreAdjustment: ScoreAdjustmentRecord | null;
   teams: PublicTeam[];
   battle: BattleState | null;
+  specialAwards: SpecialAward[];
   podiumStep: PodiumStep;
   history: GameHistoryEntry[];
   updatedAt: number;
@@ -227,6 +257,7 @@ export interface ExportedGameResult {
     totalCorrectCount: number;
     battleWins: number;
     predictionHits: number;
+    bestStreak: number;
   }>;
   history: GameHistoryEntry[];
 }

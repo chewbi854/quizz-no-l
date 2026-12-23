@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Minus, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUp, Flame, Minus, Trophy } from 'lucide-react';
 import type { PublicTeam } from '../../../../shared/types.ts';
+import { detectLeaderboardOvertake } from '../../utils/audioCues.ts';
 import { formatRankFr } from '../../utils/rank.ts';
+import { playSound } from '../../utils/sound.ts';
 import { AvatarSvg } from '../avatar/AvatarSvg.tsx';
 
 interface AnimatedTopFourLeaderboardProps {
@@ -10,13 +12,14 @@ interface AnimatedTopFourLeaderboardProps {
   title?: string;
   reducedMotion?: boolean;
   maxVisible?: number;
+  soundEnabled?: boolean;
 }
 
 const ROW_HEIGHT = 74;
 const ROW_GAP = 10;
 const STRIDE = ROW_HEIGHT + ROW_GAP;
-const BEAT_DELAY_MS = 380;
-const COUNT_DURATION_MS = 720;
+const BEAT_DELAY_MS = 280;
+const COUNT_DURATION_MS = 560;
 
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
@@ -33,6 +36,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
   title = 'Top 4 en direct',
   reducedMotion = false,
   maxVisible = 4,
+  soundEnabled = false,
 }) => {
   const sorted = useMemo(
     () => [...teams].sort((a, b) => a.rank - b.rank),
@@ -44,7 +48,6 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
     [sorted, maxVisible]
   );
 
-  // Include teams that were previously inside the Top 4 and got bumped out so they slide out smoothly
   const exitingTeams = useMemo(() => {
     const afterIds = new Set(afterTop.map((t) => t.id));
     return sorted.filter(
@@ -58,6 +61,15 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
   const animatedRows = useMemo(
     () => [...afterTop, ...exitingTeams],
     [afterTop, exitingTeams]
+  );
+
+  const transitionKey = useMemo(
+    () =>
+      sorted
+        .slice(0, maxVisible)
+        .map((t) => `${t.id}:${t.previousRank}->${t.rank}:${t.previousScore}->${t.score}`)
+        .join('|'),
+    [sorted, maxVisible]
   );
 
   const shouldAnimate = useMemo(() => {
@@ -76,11 +88,25 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
     shouldAnimate ? 0 : 1
   );
   const rafRef = useRef<number | null>(null);
+  const lastSoundKeyRef = useRef<string>('');
+
+  const overtakeInfo = useMemo(
+    () => detectLeaderboardOvertake(sorted, maxVisible),
+    [sorted, maxVisible]
+  );
 
   useEffect(() => {
+    const fireOvertakeSoundOnce = () => {
+      if (!soundEnabled || !overtakeInfo.hasOvertake) return;
+      if (lastSoundKeyRef.current === transitionKey) return;
+      lastSoundKeyRef.current = transitionKey;
+      playSound(overtakeInfo.newLeader ? 'overtakeLead' : 'overtake', true);
+    };
+
     if (!shouldAnimate) {
       setPhase('after');
       setProgress(1);
+      fireOvertakeSoundOnce();
       return;
     }
 
@@ -89,6 +115,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
 
     const timer = window.setTimeout(() => {
       setPhase('after');
+      fireOvertakeSoundOnce();
       const start = performance.now();
 
       const tick = (now: number) => {
@@ -109,7 +136,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [shouldAnimate]);
+  }, [shouldAnimate, soundEnabled, overtakeInfo.hasOvertake, overtakeInfo.newLeader, transitionKey]);
 
   const myOutsideTeam = useMemo(() => {
     if (!highlightTeamId) return null;
@@ -122,37 +149,37 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
 
   if (sorted.length === 0) {
     return (
-      <div className="rounded-2xl bg-[#251B4D] p-6 text-center text-[#C5BEDF] border border-white/10">
+      <div className="rounded-2xl bg-[#1D2F28] p-6 text-center text-[#B7C2BC] border border-[#FAF7F0]/12">
         Aucune équipe inscrite pour le moment.
       </div>
     );
   }
 
-  const PAD_X = 4;
-  const PAD_Y = 8;
+  const PAD_X = 2;
+  const PAD_Y = 6;
   const containerHeight = Math.max(ROW_HEIGHT, afterTop.length * STRIDE - ROW_GAP) + PAD_Y * 2;
 
   return (
     <section
-      className="rounded-3xl bg-[#251B4D] p-4 sm:p-5 border border-white/10 space-y-3"
+      className="rounded-2xl bg-[#1D2F28] p-4 sm:p-5 border border-[#FAF7F0]/12 space-y-3"
       aria-label={title}
       data-testid="top4-leaderboard"
       data-anim-phase={phase}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-[#FFB547] shrink-0" aria-hidden="true" />
-          <h3 className="font-display text-lg sm:text-xl font-bold text-white">
+          <Trophy className="w-5 h-5 text-[#E8A838] shrink-0" aria-hidden="true" />
+          <h3 className="font-display text-lg sm:text-xl font-bold text-[#FAF7F0]">
             {title}
           </h3>
         </div>
-        <p className="text-[11px] font-medium text-[#C5BEDF]">
-          Départage à la rapidité · aucune égalité
+        <p className="text-xs font-medium text-[#B7C2BC]">
+          Départage à la rapidité
         </p>
       </div>
 
       <div
-        className="relative overflow-hidden -mx-1"
+        className="relative overflow-hidden -mx-0.5"
         style={{ height: `${containerHeight}px` }}
       >
         {animatedRows.map((team) => {
@@ -188,21 +215,21 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
 
           const medalColor =
             displayRank === 1
-              ? 'text-[#FFB547]'
+              ? 'text-[#E8A838]'
               : displayRank === 2
-                ? 'text-[#E5E7EB]'
+                ? 'text-[#E2E8F0]'
                 : displayRank === 3
-                  ? 'text-[#E09B6B]'
-                  : 'text-[#C5BEDF]';
+                  ? 'text-[#D99164]'
+                  : 'text-[#B7C2BC]';
 
           const zIndex = overtook && phase === 'after' ? 20 : isMe ? 15 : 10 - currentSlot;
 
           const borderClass =
             overtook && phase === 'after'
-              ? 'border-[#24C8B5] bg-[#1E314E] shadow-[0_8px_20px_-8px_rgba(36,200,181,0.5)]'
+              ? 'border-[#E8A838] bg-[#253B33]'
               : isMe
-                ? 'border-[#24C8B5]/80 bg-[#6C4BEF]/30'
-                : 'border-white/10 bg-[#1B133B]';
+                ? 'border-[#2E9E75] bg-[#1F3A31]'
+                : 'border-[#FAF7F0]/10 bg-[#14221D]';
 
           return (
             <div
@@ -211,7 +238,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
               data-rank={team.rank}
               data-previous-rank={team.previousRank}
               data-overtook={overtook ? 'true' : 'false'}
-              className={`absolute flex items-center gap-3 rounded-2xl px-3 sm:px-4 border ${borderClass}`}
+              className={`absolute flex items-center gap-3 rounded-xl px-3 sm:px-4 border ${borderClass}`}
               style={{
                 left: `${PAD_X}px`,
                 right: `${PAD_X}px`,
@@ -220,11 +247,10 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
                 opacity,
                 zIndex,
                 transition: shouldAnimate
-                  ? 'transform 720ms cubic-bezier(0.22, 1, 0.36, 1), opacity 480ms ease, border-color 420ms ease, background-color 420ms ease, box-shadow 420ms ease'
+                  ? 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, border-color 240ms ease, background-color 240ms ease'
                   : 'none',
               }}
             >
-              {/* Rank + overtake arrow */}
               <div className="flex flex-col items-center justify-center w-9 shrink-0">
                 <span className={`font-mono text-xl font-extrabold tabular-nums leading-none ${medalColor}`}>
                   {displayRank}
@@ -232,17 +258,17 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
                 {team.previousRank > 0 && phase === 'after' && (
                   <span className="mt-0.5 flex items-center text-[11px] font-extrabold leading-none">
                     {overtook ? (
-                      <span className="text-[#24C8B5] inline-flex items-center">
+                      <span className="text-[#2E9E75] inline-flex items-center">
                         <ArrowUp className="w-3 h-3" />
                         {delta}
                       </span>
                     ) : dropped ? (
-                      <span className="text-[#F16B73] inline-flex items-center">
+                      <span className="text-[#E07A7A] inline-flex items-center">
                         <ArrowDown className="w-3 h-3" />
                         {Math.abs(delta)}
                       </span>
                     ) : (
-                      <Minus className="w-3 h-3 text-[#C5BEDF]/40" />
+                      <Minus className="w-3 h-3 text-[#B7C2BC]/40" />
                     )}
                   </span>
                 )}
@@ -258,33 +284,38 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <p className="font-display font-bold text-white truncate text-base sm:text-lg leading-tight">
+                  <p className="font-display font-bold text-[#FAF7F0] truncate text-base sm:text-lg leading-tight">
                     {team.name}
                   </p>
                   {isMe && (
-                    <span className="text-[11px] font-sans font-bold text-[#24C8B5] shrink-0">
+                    <span className="text-[11px] font-sans font-bold text-[#2E9E75] shrink-0">
                       (Vous)
                     </span>
                   )}
+                  {team.currentStreak >= 2 && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[11px] font-mono font-extrabold text-[#E8A838] shrink-0"
+                      title={`Série de ${team.currentStreak} bonnes réponses`}
+                    >
+                      <Flame className="w-3.5 h-3.5 fill-current" />
+                      ×{team.currentStreak}
+                    </span>
+                  )}
                 </div>
-                {overtook && phase === 'after' ? (
-                  <p className="text-xs text-[#24C8B5] font-semibold truncate mt-0.5">
+                {overtook && phase === 'after' && (
+                  <p className="text-xs text-[#E8A838] font-semibold truncate mt-0.5">
                     {isEntering ? 'Entre dans le Top 4' : `Passe ${formatRankFr(team.rank)}`}
                   </p>
-                ) : team.members.length > 0 ? (
-                  <p className="text-xs text-[#C5BEDF] truncate mt-0.5">
-                    {team.members.join(' & ')}
-                  </p>
-                ) : null}
+                )}
               </div>
 
               <div className="text-right shrink-0">
-                <p className="font-mono text-lg sm:text-xl font-extrabold text-[#FFB547] tabular-nums leading-none">
+                <p className="font-mono text-lg sm:text-xl font-extrabold text-[#E8A838] tabular-nums leading-none">
                   {displayScore}
-                  <span className="ml-1 text-xs font-sans font-semibold text-[#C5BEDF]">pts</span>
+                  <span className="ml-1 text-xs font-sans font-semibold text-[#B7C2BC]">pts</span>
                 </p>
                 {scoreGain > 0 && phase === 'after' && (
-                  <p className="font-mono text-[11px] font-bold text-[#24C8B5] tabular-nums mt-0.5">
+                  <p className="font-mono text-[11px] font-bold text-[#2E9E75] tabular-nums mt-0.5">
                     +{scoreGain}
                   </p>
                 )}
@@ -294,41 +325,21 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
         })}
       </div>
 
-      {/* Separated own-rank row if player is outside Top 4 */}
       {myOutsideTeam && (
-        <div className="pt-2.5 border-t border-white/10 space-y-2" data-testid="top4-outside-self">
-          <p className="text-[11px] font-semibold text-[#C5BEDF] flex items-center justify-between gap-2">
+        <div className="pt-2.5 border-t border-[#FAF7F0]/12 space-y-2" data-testid="top4-outside-self">
+          <p className="text-xs font-semibold text-[#B7C2BC] flex items-center justify-between gap-2">
             <span>Votre position</span>
             {fourthTeam && (
-              <span className="tabular-nums text-[#FFB547]">
+              <span className="tabular-nums text-[#E8A838]">
                 {Math.max(1, fourthTeam.score - myOutsideTeam.score)} pt
                 {fourthTeam.score - myOutsideTeam.score > 1 ? 's' : ''} du Top 4
               </span>
             )}
           </p>
-          <div className="flex items-center gap-3 rounded-2xl px-3 sm:px-4 py-2.5 border border-[#24C8B5]/80 bg-[#6C4BEF]/25">
-            <div className="flex flex-col items-center justify-center w-9 shrink-0">
-              <span className="font-mono text-lg font-extrabold tabular-nums text-white leading-none">
-                {myOutsideTeam.rank}
-              </span>
-              {myOutsideTeam.previousRank > 0 && (
-                <span className="mt-0.5 flex items-center text-[11px] font-extrabold leading-none">
-                  {myOutsideTeam.previousRank - myOutsideTeam.rank > 0 ? (
-                    <span className="text-[#24C8B5] inline-flex items-center">
-                      <ArrowUp className="w-3 h-3" />
-                      {myOutsideTeam.previousRank - myOutsideTeam.rank}
-                    </span>
-                  ) : myOutsideTeam.previousRank - myOutsideTeam.rank < 0 ? (
-                    <span className="text-[#F16B73] inline-flex items-center">
-                      <ArrowDown className="w-3 h-3" />
-                      {Math.abs(myOutsideTeam.previousRank - myOutsideTeam.rank)}
-                    </span>
-                  ) : (
-                    <Minus className="w-3 h-3 text-[#C5BEDF]/40" />
-                  )}
-                </span>
-              )}
-            </div>
+          <div className="flex items-center gap-3 rounded-xl px-3 sm:px-4 py-2.5 border border-[#2E9E75] bg-[#1F3A31]">
+            <span className="font-mono text-lg font-extrabold tabular-nums text-[#FAF7F0] w-9 text-center shrink-0">
+              {myOutsideTeam.rank}
+            </span>
             <AvatarSvg
               avatar={myOutsideTeam.avatar}
               clan={myOutsideTeam.clan}
@@ -336,30 +347,13 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
               showClanBadge
               label={`Avatar ${myOutsideTeam.name}`}
             />
-            <div className="min-w-0 flex-1">
-              <p className="font-display font-bold text-white truncate text-base leading-tight">
-                {myOutsideTeam.name}
-                <span className="ml-1.5 text-[11px] font-sans font-bold text-[#24C8B5]">
-                  (Vous)
-                </span>
-              </p>
-              {myOutsideTeam.members.length > 0 && (
-                <p className="text-xs text-[#C5BEDF] truncate">
-                  {myOutsideTeam.members.join(' & ')}
-                </p>
-              )}
-            </div>
-            <div className="text-right shrink-0">
-              <p className="font-mono text-lg font-extrabold text-[#FFB547] tabular-nums leading-none">
-                {myOutsideTeam.score}
-                <span className="ml-1 text-xs font-sans font-semibold text-[#C5BEDF]">pts</span>
-              </p>
-              {myOutsideTeam.score - myOutsideTeam.previousScore > 0 && (
-                <p className="font-mono text-[11px] font-bold text-[#24C8B5] tabular-nums mt-0.5">
-                  +{myOutsideTeam.score - myOutsideTeam.previousScore}
-                </p>
-              )}
-            </div>
+            <p className="font-display font-bold text-[#FAF7F0] truncate text-base flex-1 min-w-0">
+              {myOutsideTeam.name}
+            </p>
+            <p className="font-mono text-lg font-extrabold text-[#E8A838] tabular-nums shrink-0">
+              {myOutsideTeam.score}
+              <span className="ml-1 text-xs font-sans font-semibold text-[#B7C2BC]">pts</span>
+            </p>
           </div>
         </div>
       )}

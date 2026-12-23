@@ -7,12 +7,15 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Pause,
   Swords,
   Trophy,
   Users,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
+  ANSWER_CHOICE_STYLES,
   ANSWER_LETTERS,
   DEFAULT_AVATAR,
   DEFAULT_CLAN,
@@ -28,6 +31,7 @@ import { KahootRankCard } from '../components/game/KahootRankCard.tsx';
 import { LeaderboardView } from '../components/game/LeaderboardView.tsx';
 import { PodiumView } from '../components/game/PodiumView.tsx';
 import { QuestionTimer } from '../components/game/QuestionTimer.tsx';
+import { SpecialAwardsPanel } from '../components/game/SpecialAwardsPanel.tsx';
 import { emitWithAck, getSocket } from '../services/socket.ts';
 import { formatRankFr } from '../utils/rank.ts';
 import { playSound } from '../utils/sound.ts';
@@ -67,41 +71,43 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
 
   const prevPhaseRef = useRef<string | null>(null);
 
-  // Restore saved session on mount & reconnect on socket reconnect
+  const reconcileSession = async (targetSession?: { code: string; teamId: string; teamToken: string }) => {
+    const saved = targetSession ?? loadPlayerSession();
+    if (!saved) {
+      setRestoring(false);
+      return;
+    }
+    if (!targetSession && initialCode && initialCode.toUpperCase() !== saved.code.toUpperCase()) {
+      setRestoring(false);
+      return;
+    }
+    const res = await emitWithAck<{ teamId: string; state: PublicGameState }>('team:reconnect', {
+      code: saved.code,
+      teamToken: saved.teamToken,
+    });
+    if (res.ok && res.data) {
+      setSession(saved);
+      setGameState(res.data.state);
+      setSubmittingChoice(null);
+      setError(null);
+      if (res.data.state.battle?.myPredictionTargetId !== undefined) {
+        setSelectedPrediction(res.data.state.battle.myPredictionTargetId ?? null);
+      }
+    } else if (res.code === 'GAME_NOT_FOUND' || res.code === 'UNAUTHORIZED_TEAM') {
+      savePlayerSession(null);
+      setSession(null);
+      setGameState(null);
+      setNotice(
+        res.code === 'GAME_NOT_FOUND'
+          ? 'La partie précédente n’est plus disponible. Vous pouvez en rejoindre une nouvelle.'
+          : 'Votre session précédente a expiré ou a été retirée.'
+      );
+    }
+    setRestoring(false);
+  };
+
   useEffect(() => {
     const socket = getSocket();
-
-    const attemptRestore = async () => {
-      const saved = loadPlayerSession();
-      if (!saved) {
-        setRestoring(false);
-        return;
-      }
-      // If URL explicitly specifies a different code, let user join the new game
-      if (initialCode && initialCode.toUpperCase() !== saved.code.toUpperCase()) {
-        setRestoring(false);
-        return;
-      }
-      const res = await emitWithAck<{ teamId: string; state: PublicGameState }>('team:reconnect', {
-        code: saved.code,
-        teamToken: saved.teamToken,
-      });
-      if (res.ok && res.data) {
-        setSession(saved);
-        setGameState(res.data.state);
-        setError(null);
-      } else if (res.code === 'GAME_NOT_FOUND' || res.code === 'UNAUTHORIZED_TEAM') {
-        savePlayerSession(null);
-        setSession(null);
-        setGameState(null);
-        setNotice(
-          res.code === 'GAME_NOT_FOUND'
-            ? 'La partie précédente n’est plus disponible sur le serveur. Vous pouvez en rejoindre une nouvelle.'
-            : 'Votre session précédente a expiré ou a été retirée par le maître de jeu.'
-        );
-      }
-      setRestoring(false);
-    };
 
     const onState = (next: PublicGameState) => {
       setGameState(next);
@@ -124,49 +130,56 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
       setSession(null);
       setGameState(null);
       setJoinStep('code');
-      setNotice(payload?.message || 'La partie a été clôturée par le maître de jeu.');
+      setNotice(payload?.message || 'La partie a été clôturée.');
     };
 
     const onConnect = () => {
-      attemptRestore();
+      void reconcileSession();
+    };
+
+    const handleWakeOrOnline = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        void reconcileSession();
+      }
     };
 
     socket.on('game:state', onState);
     socket.on('team:removed', onRemoved);
     socket.on('game:closed', onClosed);
     socket.on('connect', onConnect);
+    document.addEventListener('visibilitychange', handleWakeOrOnline);
+    window.addEventListener('online', handleWakeOrOnline);
 
+    let fallback: number | undefined;
     if (socket.connected) {
-      attemptRestore();
+      void reconcileSession();
     } else {
-      const fallback = window.setTimeout(() => setRestoring(false), 1800);
-      return () => {
-        window.clearTimeout(fallback);
-        socket.off('game:state', onState);
-        socket.off('team:removed', onRemoved);
-        socket.off('game:closed', onClosed);
-        socket.off('connect', onConnect);
-      };
+      fallback = window.setTimeout(() => setRestoring(false), 2000);
     }
 
     return () => {
+      if (fallback !== undefined) window.clearTimeout(fallback);
       socket.off('game:state', onState);
       socket.off('team:removed', onRemoved);
       socket.off('game:closed', onClosed);
       socket.off('connect', onConnect);
+      document.removeEventListener('visibilitychange', handleWakeOrOnline);
+      window.removeEventListener('online', handleWakeOrOnline);
     };
   }, [initialCode]);
 
-  // Trigger subtle audio feedback on phase transitions
   useEffect(() => {
     if (!gameState) return;
     const prev = prevPhaseRef.current;
     const curr = gameState.phase;
     if (prev && prev !== curr) {
       if (curr === 'QUESTION_ACTIVE' || curr === 'BATTLE_QUESTION_ACTIVE') {
-        playSound('question', soundEnabled);
+        playSound(gameState.currentQuestion?.pointMultiplier === 2 ? 'doublePoints' : 'question', soundEnabled);
       } else if (curr === 'QUESTION_REVEALED' || curr === 'BATTLE_QUESTION_REVEALED') {
-        if (gameState.myLastResult) {
+        if (gameState.myLastResult && !gameState.myLastResult.skipped) {
           playSound(gameState.myLastResult.isCorrect ? 'correct' : 'wrong', soundEnabled);
         }
       } else if (curr === 'BATTLE_INTRO') {
@@ -202,7 +215,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
       setError(res.error || 'Partie introuvable.');
       return;
     }
-    if (!res.data.registrationOpen || res.data.started) {
+    if (!res.data.registrationOpen) {
       setError('Les inscriptions sont fermées pour cette partie.');
       return;
     }
@@ -273,7 +286,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
   };
 
   const handleSubmitAnswer = async (choiceIndex: number) => {
-    if (!session || !gameState?.currentQuestion || busy) return;
+    if (!session || !gameState?.currentQuestion || busy || gameState.paused) return;
     if (gameState.myAnswerIndex !== null && gameState.myAnswerIndex !== undefined) return;
     setError(null);
     setSubmittingChoice(choiceIndex);
@@ -288,6 +301,15 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
     if (!res.ok) {
       setSubmittingChoice(null);
       setError(res.error || 'Réponse refusée par le serveur.');
+      if (
+        res.code === 'QUESTION_CLOSED' ||
+        res.code === 'STALE_QUESTION' ||
+        res.code === 'ALREADY_ANSWERED' ||
+        res.code === 'GAME_PAUSED' ||
+        res.code === 'DISCONNECTED'
+      ) {
+        void reconcileSession(session);
+      }
     } else {
       playSound('tap', soundEnabled);
     }
@@ -305,6 +327,9 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
     setBusy(false);
     if (!res.ok) {
       setError(res.error || 'Pronostic refusé.');
+      if (res.code === 'PREDICTIONS_CLOSED' || res.code === 'DISCONNECTED') {
+        void reconcileSession(session);
+      }
     } else {
       setSelectedPrediction(targetTeamId);
       playSound('tap', soundEnabled);
@@ -322,9 +347,9 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
 
   if (restoring) {
     return (
-      <main className="mx-auto max-w-lg px-4 py-16 text-center space-y-3">
-        <p className="font-display text-2xl font-bold text-white">Connexion en cours...</p>
-        <p className="text-sm text-[#C5BEDF]">Recherche de votre partie active sur le serveur.</p>
+      <main className="mx-auto max-w-lg px-4 py-16 text-center space-y-2">
+        <p className="font-display text-2xl font-bold text-[#FAF7F0]">Connexion en cours…</p>
+        <p className="text-sm text-[#B7C2BC]">Recherche de votre partie active.</p>
       </main>
     );
   }
@@ -332,12 +357,12 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
   // === REGISTRATION FLOW ===
   if (!session || !gameState) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10 space-y-6">
+      <main className="mx-auto max-w-xl px-4 py-6 sm:py-10 space-y-5">
         <div className="space-y-1 text-center">
-          <p className="text-xs font-semibold text-[#24C8B5]">
-            Inscription équipe · Étape {joinStep === 'code' ? '1' : joinStep === 'identity' ? '2' : '3'} sur 3
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#E8A838]">
+            Étape {joinStep === 'code' ? '1' : joinStep === 'identity' ? '2' : '3'} sur 3
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#FAF7F0]">
             {joinStep === 'code' && 'Rejoindre Quiz Battle'}
             {joinStep === 'identity' && 'Nom de votre équipe'}
             {joinStep === 'avatar' && 'Choisissez votre avatar'}
@@ -345,8 +370,8 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
 
         {notice && (
-          <div className="rounded-2xl bg-[#FFB547]/15 border border-[#FFB547]/40 p-4 text-sm text-[#FFE2B2] flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#FFB547]" />
+          <div className="rounded-xl bg-[#1D2F28] border border-[#E8A838]/60 p-3.5 text-sm text-[#FAF7F0] flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#E8A838]" />
             <span>{notice}</span>
           </div>
         )}
@@ -354,17 +379,17 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         {error && (
           <div
             role="alert"
-            className="rounded-2xl bg-[#F16B73]/20 border border-[#F16B73]/50 p-4 text-sm text-white flex items-start gap-3"
+            className="rounded-xl bg-[#362022] border border-[#D14B4B] p-3.5 text-sm text-[#FAF7F0] flex items-start gap-2.5"
           >
-            <XCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#F16B73]" />
+            <XCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#E07A7A]" />
             <span>{error}</span>
           </div>
         )}
 
         {joinStep === 'code' && (
-          <form onSubmit={handleCheckCode} className="rounded-3xl bg-[#251B4D] p-6 sm:p-8 border border-white/10 space-y-6">
+          <form onSubmit={handleCheckCode} className="rounded-2xl bg-[#1D2F28] p-6 border border-[#FAF7F0]/14 space-y-5">
             <div className="space-y-2">
-              <label htmlFor="room-code-input" className="block text-sm font-bold text-white">
+              <label htmlFor="room-code-input" className="block text-sm font-bold text-[#FAF7F0]">
                 Code de la partie (6 caractères)
               </label>
               <input
@@ -376,29 +401,26 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 maxLength={6}
                 value={roomCode}
                 onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                placeholder="Ex : ABC234"
-                className="w-full h-16 px-4 rounded-2xl bg-[#1A1238] border-2 border-white/15 focus:border-[#24C8B5] text-center font-mono text-3xl font-bold tracking-[0.25em] text-white placeholder:text-white/25 placeholder:tracking-normal outline-none"
+                placeholder="ABC234"
+                className="w-full h-16 px-4 rounded-xl bg-[#14221D] border-2 border-[#FAF7F0]/18 focus:border-[#E8A838] text-center font-mono text-3xl font-bold tracking-[0.25em] text-[#FAF7F0] placeholder:text-[#FAF7F0]/25 placeholder:tracking-normal outline-none"
               />
-              <p className="text-xs text-[#C5BEDF] text-center">
-                Demandez le code affiché sur l’écran du maître de jeu.
-              </p>
             </div>
 
             <button
               type="submit"
               disabled={busy || roomCode.length !== 6}
-              className="w-full min-h-[56px] rounded-2xl bg-[#24C8B5] text-[#1A1238] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] disabled:opacity-50 transition"
+              className="w-full min-h-[56px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] disabled:opacity-50 transition"
             >
-              {busy ? 'Vérification...' : 'Continuer'}
+              {busy ? 'Vérification…' : 'Continuer'}
               <ArrowRight className="w-5 h-5" />
             </button>
           </form>
         )}
 
         {joinStep === 'identity' && (
-          <form onSubmit={handleIdentityNext} className="rounded-3xl bg-[#251B4D] p-6 sm:p-8 border border-white/10 space-y-5">
+          <form onSubmit={handleIdentityNext} className="rounded-2xl bg-[#1D2F28] p-6 border border-[#FAF7F0]/14 space-y-5">
             <div className="space-y-2">
-              <label htmlFor="team-name-input" className="block text-sm font-bold text-white">
+              <label htmlFor="team-name-input" className="block text-sm font-bold text-[#FAF7F0]">
                 Nom de votre équipe
               </label>
               <input
@@ -410,22 +432,22 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="Ex : Les Lutins du Nord"
-                className="w-full h-14 px-4 rounded-2xl bg-[#1A1238] border-2 border-white/15 focus:border-[#24C8B5] text-white text-lg font-semibold placeholder:text-white/30 outline-none"
+                className="w-full h-14 px-4 rounded-xl bg-[#14221D] border-2 border-[#FAF7F0]/18 focus:border-[#E8A838] text-[#FAF7F0] text-lg font-semibold placeholder:text-[#FAF7F0]/30 outline-none"
               />
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setJoinStep('code')}
-                className="min-h-[54px] px-5 rounded-2xl bg-white/10 text-white font-bold inline-flex items-center gap-2 hover:bg-white/20 transition"
+                className="min-h-[52px] px-4 rounded-xl bg-[#253B33] border border-[#FAF7F0]/12 text-[#FAF7F0] font-bold inline-flex items-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Retour
               </button>
               <button
                 type="submit"
-                className="flex-1 min-h-[54px] rounded-2xl bg-[#24C8B5] text-[#1A1238] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition"
+                className="flex-1 min-h-[52px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
               >
                 Choisir mon avatar
                 <ArrowRight className="w-5 h-5" />
@@ -435,7 +457,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         )}
 
         {joinStep === 'avatar' && (
-          <div className="space-y-5 pb-24">
+          <div className="space-y-4 pb-24">
             <AvatarEditor
               avatar={avatar}
               clan={clan}
@@ -444,13 +466,13 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
               teamName={teamName}
             />
 
-            <div className="fixed bottom-0 left-0 right-0 z-20 bg-[#251B4D]/95 backdrop-blur-md border-t border-white/10 px-4 py-3">
-              <div className="mx-auto max-w-2xl flex gap-3">
+            <div className="fixed bottom-0 left-0 right-0 z-20 bg-[#0F1A16] border-t border-[#FAF7F0]/12 px-4 py-3">
+              <div className="mx-auto max-w-xl flex gap-3">
                 <button
                   type="button"
                   onClick={() => setJoinStep('identity')}
                   disabled={busy}
-                  className="min-h-[52px] px-4 sm:px-5 rounded-2xl bg-white/10 text-white font-bold inline-flex items-center gap-2 hover:bg-white/20 transition whitespace-nowrap"
+                  className="min-h-[52px] px-4 rounded-xl bg-[#1D2F28] border border-[#FAF7F0]/12 text-[#FAF7F0] font-bold inline-flex items-center gap-2 whitespace-nowrap"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Retour
@@ -459,10 +481,10 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                   type="button"
                   onClick={handleJoinSubmit}
                   disabled={busy}
-                  className="flex-1 min-h-[52px] rounded-2xl bg-[#24C8B5] text-[#1A1238] font-display font-extrabold text-base sm:text-lg inline-flex items-center justify-center gap-2 shadow-lg hover:brightness-105 active:scale-[0.98] disabled:opacity-60 transition whitespace-nowrap"
+                  className="flex-1 min-h-[52px] rounded-xl bg-[#E8A838] text-[#14221D] font-display font-extrabold text-base sm:text-lg inline-flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition whitespace-nowrap"
                 >
                   <Check className="w-5 h-5 shrink-0" />
-                  {busy ? 'Inscription...' : 'Valider et rejoindre'}
+                  {busy ? 'Inscription…' : 'Valider et rejoindre'}
                 </button>
               </div>
             </div>
@@ -482,100 +504,98 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
   const hasAnswered = gameState.myAnswerIndex !== null && gameState.myAnswerIndex !== undefined;
 
   return (
-    <main className="mx-auto max-w-xl px-4 py-4 sm:py-6 space-y-5 pb-10">
+    <main className="mx-auto max-w-xl px-3.5 py-3 sm:py-5 space-y-3 pb-8">
       {/* Compact team status bar */}
       {me && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#251B4D] px-3.5 py-2.5 border border-white/10">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#1D2F28] px-3 py-2 border border-[#FAF7F0]/12">
           <div className="flex items-center gap-2.5 min-w-0">
-            <AvatarSvg avatar={me.avatar} clan={me.clan} size={42} showClanBadge label={me.name} />
+            <AvatarSvg avatar={me.avatar} clan={me.clan} size={36} showClanBadge label={me.name} />
             <div className="min-w-0">
-              <p className="font-display font-bold text-white text-sm sm:text-base truncate leading-tight">
+              <p className="font-display font-bold text-[#FAF7F0] text-sm truncate leading-tight">
                 {me.name}
               </p>
-              <p className="text-xs text-[#C5BEDF] truncate tabular-nums">
-                {formatRankFr(me.rank)} · Partie {gameState.code}
+              <p className="text-[11px] text-[#B7C2BC] truncate tabular-nums">
+                {formatRankFr(me.rank)} · {gameState.code}
               </p>
             </div>
           </div>
           <div className="text-right shrink-0">
-            <p className="font-mono text-xl font-bold text-[#FFB547] tabular-nums leading-none">
+            <p className="font-mono text-lg font-extrabold text-[#E8A838] tabular-nums leading-none">
               {me.score}
             </p>
-            <p className="text-[11px] font-semibold text-[#C5BEDF]">points</p>
+            <p className="text-[10px] font-semibold text-[#B7C2BC] uppercase">pts</p>
           </div>
+        </div>
+      )}
+
+      {gameState.paused && (
+        <div className="rounded-xl bg-[#E8A838] text-[#14221D] px-3.5 py-2 text-center font-display font-extrabold text-sm flex items-center justify-center gap-2">
+          <Pause className="w-4 h-4 fill-current" />
+          <span>Jeu en pause</span>
         </div>
       )}
 
       {error && (
         <div
           role="alert"
-          className="rounded-2xl bg-[#F16B73]/20 border border-[#F16B73]/50 p-3.5 text-sm text-white flex items-center gap-2.5"
+          className="rounded-xl bg-[#362022] border border-[#D14B4B] p-3 text-xs font-semibold text-[#FAF7F0] flex items-center gap-2"
         >
-          <AlertCircle className="w-5 h-5 shrink-0 text-[#F16B73]" />
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#E07A7A]" />
           <span>{error}</span>
         </div>
       )}
 
       {/* LOBBY */}
       {phase === 'LOBBY' && me && (
-        <div className="space-y-5 anim-fade-up">
-          <div className="rounded-3xl bg-[#251B4D] p-6 border border-white/10 text-center space-y-4">
-            <AvatarSvg avatar={me.avatar} clan={me.clan} size={104} showClanBadge label={me.name} />
+        <div className="space-y-4 anim-fade-up">
+          <div className="rounded-2xl bg-[#1D2F28] p-5 border border-[#FAF7F0]/14 text-center space-y-4">
+            <AvatarSvg avatar={me.avatar} clan={me.clan} size={96} showClanBadge label={me.name} />
             <div className="space-y-1">
-              <h1 className="font-display text-2xl font-extrabold text-white">Salle d’attente</h1>
-              <p className="text-sm text-[#C5BEDF]">
-                {me.members.length > 0
-                  ? `${me.members.join(' & ')} — en attente du lancement.`
-                  : 'En attente du lancement de la partie.'}
-              </p>
+              <h1 className="font-display text-2xl font-extrabold text-[#FAF7F0]">Salle d’attente</h1>
+              <p className="text-sm text-[#B7C2BC]">En attente du lancement sur la télé.</p>
             </div>
             <button
               type="button"
               disabled={busy}
               onClick={handleToggleReady}
-              className={`w-full min-h-[56px] rounded-2xl font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+              className={`w-full min-h-[54px] rounded-xl font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                 me.ready
-                  ? 'bg-[#24C8B5] text-[#1A1238]'
-                  : 'bg-[#6C4BEF] text-white hover:brightness-110'
+                  ? 'bg-[#2E9E75] text-[#0F1A16]'
+                  : 'bg-[#E8A838] text-[#14221D]'
               }`}
             >
               {me.ready ? (
                 <>
                   <CheckCircle2 className="w-5 h-5" />
-                  Équipe prête !
+                  Équipe prête
                 </>
               ) : (
-                'Indiquer que nous sommes prêts'
+                'Nous sommes prêts'
               )}
             </button>
           </div>
 
-          <div className="rounded-3xl bg-[#251B4D] p-5 border border-white/10 space-y-3">
-            <h2 className="text-sm font-bold text-[#C5BEDF] flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#24C8B5]" />
+          <div className="rounded-2xl bg-[#1D2F28] p-4 border border-[#FAF7F0]/12 space-y-2.5">
+            <h2 className="text-sm font-bold text-[#B7C2BC] flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#E8A838]" />
               Équipes inscrites ({gameState.teams.length})
             </h2>
-            <ul className="space-y-2.5">
+            <ul className="space-y-2">
               {gameState.teams.map((t) => (
                 <li
                   key={t.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[#14221D] border border-[#FAF7F0]/8 px-3 py-2"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <AvatarSvg avatar={t.avatar} clan={t.clan} size={38} label={t.name} />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-white text-sm truncate">{t.name}</p>
-                      {t.members.length > 0 && (
-                        <p className="text-xs text-[#C5BEDF] truncate">{t.members.join(' & ')}</p>
-                      )}
-                    </div>
+                    <AvatarSvg avatar={t.avatar} clan={t.clan} size={34} label={t.name} />
+                    <p className="font-semibold text-[#FAF7F0] text-sm truncate">{t.name}</p>
                   </div>
                   <span
                     className={`text-xs font-bold whitespace-nowrap ${
-                      t.ready ? 'text-[#24C8B5]' : 'text-[#FFB547]'
+                      t.ready ? 'text-[#2E9E75]' : 'text-[#E8A838]'
                     }`}
                   >
-                    {t.ready ? 'Prêt' : 'En attente'}
+                    {t.ready ? 'Prêt' : 'Attente'}
                   </span>
                 </li>
               ))}
@@ -586,29 +606,29 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
 
       {/* THEME INTRO */}
       {phase === 'THEME_INTRO' && gameState.currentTheme && (
-        <div className="rounded-3xl bg-[#251B4D] p-8 border border-white/15 text-center space-y-4 anim-pop-in">
+        <div className="rounded-2xl bg-[#1D2F28] p-8 border border-[#FAF7F0]/14 text-center space-y-4 anim-pop-in">
           <div
-            className="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center text-white shadow-lg"
+            className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center text-[#FAF7F0]"
             style={{ backgroundColor: gameState.currentTheme.accentColor }}
           >
             <ThemeIcon icon={gameState.currentTheme.icon} className="w-10 h-10" />
           </div>
-          <p className="text-sm font-semibold text-[#24C8B5]">
+          <p className="text-sm font-bold text-[#E8A838]">
             Thème {gameState.currentThemeIndex + 1} sur {gameState.settings.selectedThemeIds.length}
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#FAF7F0]">
             {gameState.currentTheme.name}
           </h1>
-          <p className="text-sm text-[#C5BEDF]">{gameState.currentTheme.description}</p>
-          <p className="text-xs text-[#FFB547] pt-2">Préparez-vous, la question arrive...</p>
+          <p className="text-sm text-[#B7C2BC]">{gameState.currentTheme.description}</p>
+          <p className="text-xs text-[#E8A838] pt-1">Levez les yeux vers l’écran…</p>
         </div>
       )}
 
-      {/* ACTIVE QUESTION (Normal or Battle) */}
+      {/* ACTIVE QUESTION — fits cleanly in 390×844 without vertical scroll */}
       {(phase === 'QUESTION_ACTIVE' || phase === 'BATTLE_QUESTION_ACTIVE') && activeQ && (
-        <div key={`active-${activeQ.id}`} className="space-y-4 anim-question-enter">
+        <div key={`active-${activeQ.id}`} className="space-y-2.5 anim-question-enter">
           {activeQ.isBattle && !isFinalist ? (
-            <div className="rounded-3xl bg-[#251B4D] p-7 border border-white/15 text-center space-y-4">
+            <div className="rounded-2xl bg-[#1D2F28] p-6 border border-[#FAF7F0]/14 text-center space-y-4">
               <QuestionTimer
                 endsAt={activeQ.endsAt}
                 durationSeconds={activeQ.durationSeconds}
@@ -617,17 +637,16 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 remainingCount={gameState.remainingAnswerCount}
                 clockOffsetMs={serverOffsetMs}
                 variant="dark"
+                paused={gameState.paused}
+                pausedRemainingMs={gameState.pausedRemainingMs}
               />
-              <Swords className="w-12 h-12 mx-auto text-[#FFB547]" />
-              <h2 className="font-display text-2xl font-extrabold text-white">Duel en cours !</h2>
-              <p className="text-sm text-[#C5BEDF]">
-                Les deux finalistes répondent en direct à la question de Battle :
-              </p>
-              <p className="font-display text-xl font-bold text-white bg-white/5 rounded-2xl p-4">
+              <Swords className="w-11 h-11 mx-auto text-[#E8A838]" />
+              <h2 className="font-display text-2xl font-extrabold text-[#FAF7F0]">Duel en cours</h2>
+              <p className="font-display text-lg font-bold text-[#FAF7F0] bg-[#14221D] border border-[#FAF7F0]/10 rounded-xl p-4">
                 {activeQ.prompt}
               </p>
               {selectedPrediction && (
-                <p className="text-sm text-[#24C8B5]">
+                <p className="text-sm text-[#2E9E75]">
                   Votre pronostic :{' '}
                   <strong>{gameState.teams.find((t) => t.id === selectedPrediction)?.name}</strong>
                 </p>
@@ -635,7 +654,17 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
             </div>
           ) : (
             <>
-              <div className="rounded-3xl bg-white text-[#23194A] p-5 sm:p-6 shadow-xl space-y-4">
+              {activeQ.pointMultiplier === 2 && (
+                <div className="rounded-xl bg-[#E8A838] text-[#14221D] px-4 py-1.5 flex items-center justify-center gap-2 font-display font-extrabold text-sm uppercase tracking-wider">
+                  <Zap className="w-4 h-4 fill-current shrink-0" />
+                  Manche Points ×2
+                </div>
+              )}
+              <div
+                className={`rounded-2xl bg-[#FAF7F0] text-[#1C1917] p-3.5 sm:p-5 space-y-2.5 ${
+                  activeQ.pointMultiplier === 2 ? 'ring-3 ring-[#E8A838]' : ''
+                }`}
+              >
                 <QuestionTimer
                   endsAt={activeQ.endsAt}
                   durationSeconds={activeQ.durationSeconds}
@@ -644,54 +673,67 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                   remainingCount={gameState.remainingAnswerCount}
                   clockOffsetMs={serverOffsetMs}
                   variant="light"
+                  paused={gameState.paused}
+                  pausedRemainingMs={gameState.pausedRemainingMs}
                 />
-                <div className="space-y-2">
-                  <p className="text-xs font-bold text-[#6C4BEF]">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-[#57534E]">
                     {activeQ.isBattle
                       ? activeQ.isTiebreaker
                         ? 'Question de départage'
-                        : `Battle · Question ${activeQ.questionNumber}/${activeQ.totalQuestions}`
-                      : `${activeQ.themeName} · Question ${activeQ.questionNumber}/${activeQ.totalQuestions}`}
+                        : `Battle · Q${activeQ.questionNumber}/${activeQ.totalQuestions}`
+                      : `${activeQ.themeName} · Q${activeQ.questionNumber}/${activeQ.totalQuestions}`}
                     {' · '}
                     {DIFFICULTY_LABELS[activeQ.difficulty]}
                     {!activeQ.isBattle && ` (${activeQ.basePoints} pts)`}
                   </p>
-                  <h1 className="font-display text-xl sm:text-2xl font-extrabold leading-snug">
+                  <h1 className="font-display text-lg sm:text-xl font-extrabold leading-snug">
                     {activeQ.prompt}
                   </h1>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 gap-2.5">
                 {activeQ.choices.map((choice, idx) => {
                   const chosen = gameState.myAnswerIndex === idx || submittingChoice === idx;
                   const locked = hasAnswered;
-                  const colors = [
-                    'bg-[#6C4BEF] text-white',
-                    'bg-[#24C8B5] text-[#1A1238]',
-                    'bg-[#FFB547] text-[#23194A]',
-                    'bg-[#F16B73] text-white',
-                  ];
+                  const style = ANSWER_CHOICE_STYLES[idx];
                   return (
                     <button
                       key={idx}
                       type="button"
-                      disabled={locked || busy}
+                      disabled={locked || busy || gameState.paused}
                       onClick={() => handleSubmitAnswer(idx)}
-                      className={`min-h-[64px] w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-left font-bold text-base sm:text-lg transition-transform duration-150 shadow-md ${
+                      style={
+                        !locked || chosen
+                          ? {
+                              backgroundColor: style.bg,
+                              color: style.text,
+                              borderColor: chosen && locked ? '#FAF7F0' : style.border,
+                            }
+                          : undefined
+                      }
+                      className={`min-h-[56px] w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-bold text-[15px] sm:text-base border-2 transition-transform duration-150 ${
                         locked
                           ? chosen
-                            ? `${colors[idx]} ring-4 ring-white scale-[1.01]`
-                            : 'bg-[#251B4D] text-[#C5BEDF]/75 border border-white/10 opacity-65'
-                          : `${colors[idx]} hover:brightness-105 active:scale-[0.98]`
+                            ? 'ring-2 ring-[#FAF7F0]'
+                            : 'bg-[#1D2F28] text-[#B7C2BC]/60 border-[#FAF7F0]/10 opacity-55'
+                          : 'hover:brightness-105 active:scale-[0.98] disabled:opacity-60'
                       }`}
                     >
-                      <span className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center font-display font-extrabold shrink-0">
+                      <span
+                        className="w-8 h-8 rounded-lg flex items-center justify-center font-display font-extrabold shrink-0"
+                        style={
+                          !locked || chosen
+                            ? { backgroundColor: style.badgeBg, color: style.badgeText }
+                            : { backgroundColor: 'rgba(255,255,255,0.08)', color: '#B7C2BC' }
+                        }
+                      >
                         {ANSWER_LETTERS[idx]}
                       </span>
                       <span className="flex-1 leading-snug">{choice}</span>
                       {chosen && hasAnswered && (
-                        <CheckCircle2 className="w-6 h-6 shrink-0" aria-label="Réponse enregistrée" />
+                        <CheckCircle2 className="w-5 h-5 shrink-0" aria-label="Réponse enregistrée" />
                       )}
                     </button>
                   );
@@ -699,14 +741,14 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
               </div>
 
               {hasAnswered && (
-                <div className="rounded-2xl bg-[#24C8B5]/15 border border-[#24C8B5]/40 p-4 text-center text-sm font-semibold text-[#C9FAF3] flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-[#24C8B5] shrink-0" />
+                <div className="rounded-xl bg-[#1A352B] border border-[#2E9E75] p-3 text-center text-xs sm:text-sm font-semibold text-[#FAF7F0] flex items-center justify-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#2E9E75] shrink-0" />
                   <span>
                     {gameState.remainingAnswerCount === 0
-                      ? 'Réponse validée ! Tout le monde a répondu...'
+                      ? 'Validé — tout le monde a répondu'
                       : gameState.remainingAnswerCount === 1
-                        ? 'Réponse validée ! Encore 1 équipe à répondre.'
-                        : `Réponse validée ! Encore ${gameState.remainingAnswerCount} équipes à répondre.`}
+                        ? 'Validé — encore 1 équipe'
+                        : `Validé — encore ${gameState.remainingAnswerCount} équipes`}
                   </span>
                 </div>
               )}
@@ -715,26 +757,22 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
       )}
 
-      {/* CLOSED (waiting reveal) */}
+      {/* CLOSED */}
       {(phase === 'QUESTION_CLOSED' || phase === 'BATTLE_QUESTION_CLOSED') && (
         <div
           key={`closed-${activeQ?.id || phase}`}
-          className="rounded-3xl bg-[#251B4D] p-8 border border-white/15 text-center space-y-4 anim-pop-in"
+          className="rounded-2xl bg-[#1D2F28] p-8 border border-[#FAF7F0]/14 text-center space-y-3 anim-pop-in"
         >
-          <Clock className="w-12 h-12 mx-auto text-[#FFB547]" />
-          <h2 className="font-display text-2xl font-extrabold text-white">
+          <Clock className="w-11 h-11 mx-auto text-[#E8A838]" />
+          <h2 className="font-display text-2xl font-extrabold text-[#FAF7F0]">
             {gameState.closedReason === 'all_answered'
-              ? 'Tout le monde a répondu !'
+              ? 'Tout le monde a répondu'
               : gameState.closedReason === 'timeout'
-                ? 'Temps écoulé !'
-                : 'Réponses clôturées !'}
+                ? 'Temps écoulé'
+                : 'Réponses clôturées'}
           </h2>
-          <p className="text-sm text-[#C5BEDF]">
-            {gameState.closedReason === 'all_answered'
-              ? 'Révélation immédiate du résultat...'
-              : hasAnswered
-                ? 'Votre réponse est bien enregistrée. Place à la révélation !'
-                : 'Le temps de réponse est terminé. Regardez la bonne réponse à l’écran.'}
+          <p className="text-sm text-[#B7C2BC]">
+            Regardez l’écran principal pour la révélation !
           </p>
         </div>
       )}
@@ -742,7 +780,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
       {/* REVEALED */}
       {(phase === 'QUESTION_REVEALED' || phase === 'BATTLE_QUESTION_REVEALED') && revealedQ && (
         <div key={`reveal-${revealedQ.id}`} className="space-y-4 anim-question-enter">
-          {me ? (
+          {me && (
             <KahootRankCard
               me={me}
               teams={gameState.teams}
@@ -750,16 +788,19 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
               isBattle={revealedQ.isBattle}
               closedReason={gameState.closedReason}
             />
-          ) : null}
+          )}
 
-          <div className="rounded-3xl bg-white text-[#23194A] p-5 space-y-3 shadow-lg">
-            <p className="text-xs font-bold text-[#24C8B5]">
+          <div className="rounded-2xl bg-[#FAF7F0] text-[#1C1917] p-4 sm:p-5 space-y-2.5">
+            <p className="text-xs font-bold text-[#1F8A70]">
               Bonne réponse : {ANSWER_LETTERS[revealedQ.correctIndex]}
             </p>
-            <p className="font-display text-xl font-extrabold">
+            <p className="font-display text-lg sm:text-xl font-extrabold">
               {revealedQ.choices[revealedQ.correctIndex]}
             </p>
-            <p className="text-sm text-[#4B4469] leading-relaxed">{revealedQ.explanation}</p>
+            <p className="text-sm text-[#44403C] leading-relaxed">{revealedQ.explanation}</p>
+            <p className="pt-2 border-t border-[#1C1917]/10 text-xs font-bold text-[#14221D]">
+              Levez la tête et discutez-en à table !
+            </p>
           </div>
 
           {!revealedQ.isBattle && (
@@ -774,7 +815,6 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
       )}
 
-      {/* THEME LEADERBOARD */}
       {phase === 'THEME_LEADERBOARD' && (
         <div className="space-y-4 anim-fade-up">
           <LeaderboardView
@@ -786,35 +826,34 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
       )}
 
-      {/* PREDICTIONS */}
       {(phase === 'PREDICTION_OPEN' || phase === 'PREDICTION_LOCKED') && battle && (
         <div className="space-y-4 anim-fade-up">
           <BattleVersusCard battle={battle} teams={gameState.teams} />
 
           {isFinalist ? (
-            <div className="rounded-3xl bg-[#FFB547]/15 border border-[#FFB547]/40 p-6 text-center space-y-2">
-              <Swords className="w-10 h-10 mx-auto text-[#FFB547]" />
-              <h3 className="font-display text-xl font-extrabold text-white">Vous êtes en Battle !</h3>
-              <p className="text-sm text-[#FFE6BA]">
-                Les autres équipes font leur pronostic. Vous ne pouvez pas parier sur votre propre duel. Préparez-vous !
+            <div className="rounded-2xl bg-[#1D2F28] border border-[#E8A838]/60 p-5 text-center space-y-2">
+              <Swords className="w-10 h-10 mx-auto text-[#E8A838]" />
+              <h3 className="font-display text-xl font-extrabold text-[#FAF7F0]">Vous êtes en Battle !</h3>
+              <p className="text-sm text-[#B7C2BC]">
+                Les autres équipes font leur pronostic. Préparez-vous pour le duel !
               </p>
             </div>
           ) : phase === 'PREDICTION_LOCKED' ? (
-            <div className="rounded-3xl bg-[#251B4D] border border-white/15 p-6 text-center space-y-2">
-              <CheckCircle2 className="w-10 h-10 mx-auto text-[#24C8B5]" />
-              <h3 className="font-display text-xl font-bold text-white">Pronostics verrouillés</h3>
-              <p className="text-sm text-[#C5BEDF]">
+            <div className="rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/14 p-5 text-center space-y-2">
+              <CheckCircle2 className="w-10 h-10 mx-auto text-[#2E9E75]" />
+              <h3 className="font-display text-xl font-bold text-[#FAF7F0]">Pronostics verrouillés</h3>
+              <p className="text-sm text-[#B7C2BC]">
                 {selectedPrediction
                   ? `Votre choix : ${gameState.teams.find((t) => t.id === selectedPrediction)?.name}`
                   : 'Aucun pronostic enregistré.'}
               </p>
             </div>
           ) : (
-            <div className="rounded-3xl bg-[#251B4D] border border-white/15 p-5 space-y-4">
+            <div className="rounded-2xl bg-[#1D2F28] border border-[#FAF7F0]/14 p-5 space-y-4">
               <div className="text-center space-y-1">
-                <h3 className="font-display text-xl font-extrabold text-white">Qui va remporter la Battle ?</h3>
-                <p className="text-xs text-[#C5BEDF]">
-                  Pronostic gratuit : <strong className="text-[#24C8B5]">+{battle.predictionBonusPoints} pts</strong> si vous avez raison, aucune perte sinon.
+                <h3 className="font-display text-xl font-extrabold text-[#FAF7F0]">Qui va gagner la Battle ?</h3>
+                <p className="text-xs text-[#B7C2BC]">
+                  Pronostic : <strong className="text-[#2E9E75]">+{battle.predictionBonusPoints} pts</strong> si vous avez raison.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -828,17 +867,17 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => handleSubmitPrediction(fid)}
-                      className={`min-h-[120px] flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border-2 transition active:scale-[0.98] ${
+                      className={`min-h-[120px] flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 transition active:scale-[0.98] ${
                         active
-                          ? 'bg-[#24C8B5]/20 border-[#24C8B5] ring-2 ring-[#24C8B5]'
-                          : 'bg-white/5 border-white/15 hover:border-white/40'
+                          ? 'bg-[#1F3A31] border-[#2E9E75]'
+                          : 'bg-[#14221D] border-[#FAF7F0]/14 hover:border-[#FAF7F0]/35'
                       }`}
                     >
-                      <AvatarSvg avatar={target.avatar} clan={target.clan} size={58} showClanBadge label={target.name} />
-                      <span className="font-display font-bold text-sm text-white leading-tight text-center">
+                      <AvatarSvg avatar={target.avatar} clan={target.clan} size={56} showClanBadge label={target.name} />
+                      <span className="font-display font-bold text-sm text-[#FAF7F0] leading-tight text-center">
                         {target.name}
                       </span>
-                      {active && <span className="text-[11px] font-bold text-[#24C8B5]">Choisi</span>}
+                      {active && <span className="text-[11px] font-bold text-[#2E9E75]">Choisi</span>}
                     </button>
                   );
                 })}
@@ -848,13 +887,12 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
       )}
 
-      {/* BATTLE INTRO & RESULT */}
       {phase === 'BATTLE_INTRO' && battle && (
         <div className="space-y-4 anim-pop-in">
           <BattleVersusCard battle={battle} teams={gameState.teams} />
-          <p className="text-center text-sm text-[#FFB547] font-semibold">
+          <p className="text-center text-sm text-[#E8A838] font-semibold">
             {isFinalist
-              ? 'Concentration maximale : la première question de duel arrive !'
+              ? 'Concentration maximale : la première question arrive.'
               : 'Encouragez les finalistes !'}
           </p>
         </div>
@@ -866,22 +904,24 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
         </div>
       )}
 
-      {/* FINAL LEADERBOARD */}
       {phase === 'FINAL_LEADERBOARD' && (
-        <div className="space-y-4 anim-fade-up">
+        <div className="space-y-5 anim-fade-up">
           <LeaderboardView
             teams={gameState.teams}
             mode="overall"
             highlightTeamId={session.teamId}
             title="Classement général"
           />
+          <SpecialAwardsPanel awards={gameState.specialAwards} compact />
         </div>
       )}
 
-      {/* PODIUM */}
       {phase === 'PODIUM' && (
         <div className="space-y-5 anim-fade-up">
           <PodiumView teams={gameState.teams} step={gameState.podiumStep} reducedMotion={reducedMotion} />
+          {(gameState.podiumStep === 'FIRST' || gameState.podiumStep === 'COMPLETE') && (
+            <SpecialAwardsPanel awards={gameState.specialAwards} compact />
+          )}
           {gameState.podiumStep === 'COMPLETE' && (
             <button
               type="button"
@@ -889,24 +929,25 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 handleLeaveLocal();
                 onNavigateHome();
               }}
-              className="w-full min-h-[52px] rounded-2xl bg-white/10 text-white font-bold hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[52px] rounded-xl bg-[#1D2F28] border border-[#FAF7F0]/18 text-[#FAF7F0] font-bold hover:bg-[#253B33] transition inline-flex items-center justify-center gap-2"
             >
-              <Crown className="w-4 h-4 text-[#FFB547]" />
+              <Crown className="w-4 h-4 text-[#E8A838]" />
               Retour à l’accueil
             </button>
           )}
         </div>
       )}
 
-      {/* Small rank reminder on non-leaderboard screens */}
       {me &&
         phase !== 'LOBBY' &&
+        phase !== 'QUESTION_ACTIVE' &&
+        phase !== 'BATTLE_QUESTION_ACTIVE' &&
         phase !== 'QUESTION_REVEALED' &&
         phase !== 'THEME_LEADERBOARD' &&
         phase !== 'FINAL_LEADERBOARD' &&
         phase !== 'PODIUM' && (
-          <div className="text-center text-xs text-[#C5BEDF] pt-2 inline-flex w-full items-center justify-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-[#FFB547]" />
+          <div className="text-center text-xs text-[#B7C2BC] pt-2 inline-flex w-full items-center justify-center gap-1.5">
+            <Trophy className="w-3.5 h-3.5 text-[#E8A838]" />
             <span>
               Classement général : {formatRankFr(me.rank)} sur {gameState.teams.length}
             </span>

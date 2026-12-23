@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { computeAutoQuestionsPerTheme, DEFAULT_AVATAR, DEFAULT_CLAN } from '../../shared/index.ts';
 import { GameError, GameManager } from './gameManager.ts';
 import {
   computePredictionWinners,
+  computeSpecialAwards,
   determineBattleWinner,
   generateRoomCode,
   pickBattleQuestions,
@@ -13,6 +17,7 @@ import {
   sortTeamsByOverallRank,
 } from './gameLogic.ts';
 import { getAvailableThemes, getQuestionsByTheme, QUESTION_BANK } from './questionBank.ts';
+import { joinTeamSchema, normalizeTeamNameKey } from './validation.ts';
 
 test('generateRoomCode produces unique 6-char unambiguous codes', () => {
   const existing = new Set<string>();
@@ -149,7 +154,7 @@ test('determineBattleWinner and computePredictionWinners work accurately', () =>
 });
 
 test('full authoritative GameManager lifecycle protects answers, double submits, and unauthorized actions', () => {
-  const gm = new GameManager();
+  const gm = new GameManager({ snapshotPath: null });
   const { code, masterToken } = gm.createGame('master-sock');
 
   const t1 = gm.joinTeam(
@@ -292,7 +297,7 @@ test('full authoritative GameManager lifecycle protects answers, double submits,
 });
 
 test('remainingAnswerCount tracks pending teams and auto-reveals when everyone answers', () => {
-  const gm = new GameManager({ autoRevealDelayMs: 0 });
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
   const { code, masterToken } = gm.createGame('master-auto');
   const t1 = gm.joinTeam(
     { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
@@ -334,7 +339,7 @@ test('remainingAnswerCount tracks pending teams and auto-reveals when everyone a
 });
 
 test('questionTimerSeconds=0 disables automatic timer', () => {
-  const gm = new GameManager();
+  const gm = new GameManager({ snapshotPath: null });
   const { code, masterToken } = gm.createGame('master-notimer');
   gm.joinTeam(
     { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
@@ -357,7 +362,7 @@ test('questionTimerSeconds=0 disables automatic timer', () => {
 });
 
 test('server countdown timer closes and reveals automatically on timeout', async () => {
-  const gm = new GameManager({ autoRevealDelayMs: 0 });
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
   const { code, masterToken } = gm.createGame('master-timeout');
   gm.joinTeam(
     { code, teamName: 'Alpha', member1: 'A', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN },
@@ -381,7 +386,7 @@ test('server countdown timer closes and reveals automatically on timeout', async
   gm.launchNextQuestion(code, masterToken);
   assert.equal(gm.getPublicState(code).phase, 'QUESTION_ACTIVE');
 
-  await new Promise((resolve) => setTimeout(resolve, 1150));
+  await new Promise((resolve) => setTimeout(resolve, 1550));
   const after = gm.getPublicState(code);
   assert.equal(transitionFired, true);
   assert.equal(after.phase, 'QUESTION_REVEALED');
@@ -458,7 +463,7 @@ test('computeAutoQuestionsPerTheme scales automatically with team count', () => 
 });
 
 test('joinTeam accepts team name only without member first names and auto-updates questionsPerTheme', () => {
-  const gm = new GameManager();
+  const gm = new GameManager({ snapshotPath: null });
   const { code, masterToken } = gm.createGame('master-solo');
 
   const t1 = gm.joinTeam({ code, teamName: 'Les Flèches', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
@@ -478,7 +483,7 @@ test('joinTeam accepts team name only without member first names and auto-update
 });
 
 test('connectDisplay returns sanitized state without answer leak and remoteConnected tracks phone remote', () => {
-  const gm = new GameManager();
+  const gm = new GameManager({ snapshotPath: null });
   const { code, masterToken } = gm.createGame('legacy-socket');
 
   gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
@@ -507,3 +512,389 @@ test('connectDisplay returns sanitized state without answer leak and remoteConne
 
   gm.closeGame(code, masterToken);
 });
+
+test('scoreQuestion doubles base and speed bonus with pointMultiplier=2 and ignores it on battles', () => {
+  const q = QUESTION_BANK[0];
+  const teams = [
+    { id: 't1', name: 'Alpha' },
+    { id: 't2', name: 'Beta' },
+    { id: 't3', name: 'Gamma' },
+  ];
+  const answers = new Map([
+    ['t1', { teamId: 't1', teamName: 'Alpha', selectedIndex: q.correctIndex, receivedAt: 1000, responseMs: 3000 }],
+    ['t2', { teamId: 't2', teamName: 'Beta', selectedIndex: q.correctIndex, receivedAt: 1000, responseMs: 3000 }],
+    ['t3', { teamId: 't3', teamName: 'Gamma', selectedIndex: (q.correctIndex + 1) % 4, receivedAt: 900, responseMs: 400 }],
+  ]);
+
+  const doubled = scoreQuestion(q, teams, answers, {
+    speedBonusEnabled: true,
+    isBattle: false,
+    questionDurationMs: 30_000,
+    pointMultiplier: 2,
+  });
+  const r1 = doubled.find((r) => r.teamId === 't1')!;
+  const r2 = doubled.find((r) => r.teamId === 't2')!;
+  const r3 = doubled.find((r) => r.teamId === 't3')!;
+
+  assert.equal(r1.pointMultiplier, 2);
+  assert.equal(r1.basePoints, 200);
+  assert.equal(r1.speedBonus, 180);
+  assert.equal(r1.totalEarned, 380);
+  assert.equal(r2.pointMultiplier, 2);
+  assert.equal(r2.basePoints, 200);
+  assert.equal(r2.speedBonus, 178);
+  assert.ok(r1.totalEarned > r2.totalEarned);
+  assert.equal(r3.totalEarned, 0);
+
+  const battle = scoreQuestion(q, teams, answers, {
+    speedBonusEnabled: true,
+    isBattle: true,
+    questionDurationMs: 30_000,
+    pointMultiplier: 2,
+  });
+  assert.ok(battle.every((r) => r.pointMultiplier === 1 && r.totalEarned === 0));
+});
+
+test('computeSpecialAwards picks best streak and best predictor with tiebreakers and omits zeros', () => {
+  const empty = computeSpecialAwards([
+    {
+      id: 't1',
+      name: 'Alpha',
+      avatar: DEFAULT_AVATAR,
+      clan: DEFAULT_CLAN,
+      score: 100,
+      totalCorrectCount: 1,
+      totalResponseMs: 1000,
+      bestStreak: 0,
+      predictionHits: 0,
+      joinedAt: 1,
+    },
+  ]);
+  assert.deepEqual(empty, []);
+
+  const awards = computeSpecialAwards([
+    {
+      id: 't1',
+      name: 'Alpha',
+      avatar: DEFAULT_AVATAR,
+      clan: DEFAULT_CLAN,
+      score: 500,
+      totalCorrectCount: 4,
+      totalResponseMs: 4000,
+      bestStreak: 3,
+      predictionHits: 1,
+      joinedAt: 1,
+    },
+    {
+      id: 't2',
+      name: 'Beta',
+      avatar: DEFAULT_AVATAR,
+      clan: DEFAULT_CLAN,
+      score: 300,
+      totalCorrectCount: 4,
+      totalResponseMs: 2500,
+      bestStreak: 3,
+      predictionHits: 2,
+      joinedAt: 2,
+    },
+    {
+      id: 't3',
+      name: 'Gamma',
+      avatar: DEFAULT_AVATAR,
+      clan: DEFAULT_CLAN,
+      score: 200,
+      totalCorrectCount: 2,
+      totalResponseMs: 3000,
+      bestStreak: 1,
+      predictionHits: 0,
+      joinedAt: 3,
+    },
+  ]);
+
+  assert.equal(awards.length, 2);
+  const streak = awards.find((a) => a.id === 'best_streak')!;
+  const predictor = awards.find((a) => a.id === 'best_predictor')!;
+  assert.equal(streak.teamId, 't2');
+  assert.equal(streak.valueLabel, '3 bonnes d’affilée');
+  assert.equal(predictor.teamId, 't2');
+  assert.equal(predictor.valueLabel, '2 bons pronostics');
+});
+
+test('GameManager arms/resets Points x2, tracks streaks, and publishes final specialAwards', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-x2');
+  const t1 = gm.joinTeam({ code, teamName: 'Flamme', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  const t2 = gm.joinTeam({ code, teamName: 'Éclair', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 20,
+    speedBonusEnabled: true,
+  });
+  gm.startGame(code, masterToken);
+
+  assert.equal(gm.getPublicState(code).nextQuestionDoublePoints, false);
+  gm.setNextQuestionDoublePoints(code, masterToken, true);
+  assert.equal(gm.getPublicState(code).nextQuestionDoublePoints, true);
+
+  // Cancel and re-arm check
+  gm.setNextQuestionDoublePoints(code, masterToken, false);
+  assert.equal(gm.getPublicState(code).nextQuestionDoublePoints, false);
+  gm.setNextQuestionDoublePoints(code, masterToken, true);
+
+  // Launch Q1 (×2)
+  gm.launchNextQuestion(code, masterToken);
+  const q1State = gm.getPublicState(code);
+  assert.equal(q1State.nextQuestionDoublePoints, false);
+  assert.equal(q1State.currentQuestion?.pointMultiplier, 2);
+  assert.equal(q1State.currentQuestion?.basePoints, 200);
+
+  const q1Correct = QUESTION_BANK.find((q) => q.id === q1State.currentQuestion!.id)!.correctIndex;
+  gm.submitAnswer(code, t1.teamToken, q1State.currentQuestion!.id, q1Correct);
+  gm.submitAnswer(code, t2.teamToken, q1State.currentQuestion!.id, (q1Correct + 1) % 4);
+
+  const afterQ1 = gm.getPublicState(code);
+  const t1AfterQ1 = afterQ1.teams.find((t) => t.id === t1.teamId)!;
+  const t2AfterQ1 = afterQ1.teams.find((t) => t.id === t2.teamId)!;
+  assert.ok(t1AfterQ1.score >= 200);
+  assert.equal(t1AfterQ1.currentStreak, 1);
+  assert.equal(t1AfterQ1.bestStreak, 1);
+  assert.equal(t2AfterQ1.currentStreak, 0);
+  assert.equal(t2AfterQ1.bestStreak, 0);
+
+  // Launch Q2 (normal ×1)
+  gm.launchNextQuestion(code, masterToken);
+  const q2State = gm.getPublicState(code);
+  assert.equal(q2State.currentQuestion?.pointMultiplier, 1);
+  const q2Correct = QUESTION_BANK.find((q) => q.id === q2State.currentQuestion!.id)!.correctIndex;
+  gm.submitAnswer(code, t1.teamToken, q2State.currentQuestion!.id, q2Correct);
+  gm.submitAnswer(code, t2.teamToken, q2State.currentQuestion!.id, q2Correct);
+
+  const afterQ2 = gm.getPublicState(code);
+  assert.equal(afterQ2.teams.find((t) => t.id === t1.teamId)!.currentStreak, 2);
+  assert.equal(afterQ2.teams.find((t) => t.id === t1.teamId)!.bestStreak, 2);
+
+  // Launch Q3: t1 misses -> currentStreak resets to 0, bestStreak stays 2
+  gm.launchNextQuestion(code, masterToken);
+  const q3State = gm.getPublicState(code);
+  const q3Correct = QUESTION_BANK.find((q) => q.id === q3State.currentQuestion!.id)!.correctIndex;
+  gm.submitAnswer(code, t1.teamToken, q3State.currentQuestion!.id, (q3Correct + 1) % 4);
+  gm.submitAnswer(code, t2.teamToken, q3State.currentQuestion!.id, q3Correct);
+
+  const afterQ3 = gm.getPublicState(code);
+  assert.equal(afterQ3.teams.find((t) => t.id === t1.teamId)!.currentStreak, 0);
+  assert.equal(afterQ3.teams.find((t) => t.id === t1.teamId)!.bestStreak, 2);
+  assert.equal(afterQ3.teams.find((t) => t.id === t2.teamId)!.currentStreak, 2);
+  assert.equal(afterQ3.teams.find((t) => t.id === t2.teamId)!.bestStreak, 2);
+
+  const streakAward = afterQ3.specialAwards.find((a) => a.id === 'best_streak');
+  assert.ok(streakAward);
+  assert.equal(streakAward.valueLabel, '2 bonnes d’affilée');
+
+  gm.finishGame(code, masterToken);
+  const exported = gm.exportResults(code, masterToken);
+  assert.equal(exported.podium[0].bestStreak, 2);
+  gm.closeGame(code, masterToken);
+});
+
+test('validation folds accents, punctuation, emojis and zero-width chars to block lookalike duplicates', () => {
+  assert.equal(normalizeTeamNameKey('Les Étoiles !'), normalizeTeamNameKey('les etoiles'));
+  assert.equal(normalizeTeamNameKey('Les\u200B Sapins 🔥'), normalizeTeamNameKey('Les Sapins'));
+  assert.equal(normalizeTeamNameKey('Café-Crème'), normalizeTeamNameKey('cafe creme'));
+
+  const ok = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: 'Les\u200B Étoiles 🔥',
+    avatar: DEFAULT_AVATAR,
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(ok.success, true);
+  if (ok.success) {
+    assert.equal(ok.data.teamName, 'Les Étoiles 🔥');
+  }
+
+  const emojiOnly = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: '🔥🔥🔥',
+    avatar: DEFAULT_AVATAR,
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(emojiOnly.success, false);
+
+  const gm = new GameManager({ snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-norm');
+  gm.joinTeam({ code, teamName: 'Les Étoiles 🔥', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  assert.throws(
+    () => gm.joinTeam({ code, teamName: 'les etoiles!', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2'),
+    (err: unknown) => err instanceof GameError && err.code === 'DUPLICATE_NAME'
+  );
+  gm.closeGame(code, masterToken);
+});
+
+test('togglePause freezes active question timer, blocks answers while paused, and resumes cleanly', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-pause');
+  const t1 = gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 15,
+  });
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+
+  const paused = gm.togglePause(code, masterToken);
+  assert.equal(paused.paused, true);
+  const pausedState = gm.getPublicState(code);
+  assert.equal(pausedState.paused, true);
+  assert.equal(pausedState.currentQuestion?.endsAt, null);
+  assert.ok((pausedState.pausedRemainingMs ?? 0) >= 1000);
+
+  const qId = pausedState.currentQuestion!.id;
+  assert.throws(
+    () => gm.submitAnswer(code, t1.teamToken, qId, 0),
+    (err: unknown) => err instanceof GameError && err.code === 'GAME_PAUSED'
+  );
+
+  const resumed = gm.togglePause(code, masterToken);
+  assert.equal(resumed.paused, false);
+  const resumedState = gm.getPublicState(code);
+  assert.equal(resumedState.paused, false);
+  assert.ok(resumedState.currentQuestion?.endsAt);
+
+  gm.closeGame(code, masterToken);
+});
+
+test('skipQuestion preserves scores and streaks and marks result as skipped', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-skip');
+  const t1 = gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  const t2 = gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 20,
+  });
+  gm.startGame(code, masterToken);
+
+  // Q1: t1 builds a streak of 1
+  gm.launchNextQuestion(code, masterToken);
+  const q1Id = gm.getPublicState(code).currentQuestion!.id;
+  const q1Correct = QUESTION_BANK.find((q) => q.id === q1Id)!.correctIndex;
+  gm.submitAnswer(code, t1.teamToken, q1Id, q1Correct);
+  gm.submitAnswer(code, t2.teamToken, q1Id, (q1Correct + 1) % 4);
+  const scoreBeforeSkip = gm.getPublicState(code).teams.find((t) => t.id === t1.teamId)!.score;
+  assert.equal(gm.getPublicState(code).teams.find((t) => t.id === t1.teamId)!.currentStreak, 1);
+
+  // Q2: skipped
+  gm.launchNextQuestion(code, masterToken);
+  gm.skipQuestion(code, masterToken);
+  const afterSkip = gm.getPublicState(code);
+  assert.equal(afterSkip.phase, 'QUESTION_REVEALED');
+  assert.equal(afterSkip.closedReason, 'skipped');
+  assert.ok(afterSkip.lastQuestionResults);
+  assert.ok(afterSkip.lastQuestionResults.every((r) => r.skipped === true && r.totalEarned === 0));
+  const t1AfterSkip = afterSkip.teams.find((t) => t.id === t1.teamId)!;
+  assert.equal(t1AfterSkip.score, scoreBeforeSkip);
+  assert.equal(t1AfterSkip.currentStreak, 1);
+
+  gm.closeGame(code, masterToken);
+});
+
+test('adjustTeamScore clamps at zero, records adjustment toast, and refreshes rankings', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-adjust');
+  const t1 = gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  const t2 = gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+
+  const plus = gm.adjustTeamScore(code, masterToken, t2.teamId, 150);
+  assert.equal(plus.delta, 150);
+  assert.equal(plus.newScore, 150);
+  assert.equal(gm.getPublicState(code).teams.find((t) => t.id === t2.teamId)!.rank, 1);
+  assert.equal(gm.getPublicState(code).lastScoreAdjustment?.teamId, t2.teamId);
+
+  const clamped = gm.adjustTeamScore(code, masterToken, t1.teamId, -200);
+  assert.equal(clamped.delta, 0);
+  assert.equal(clamped.newScore, 0);
+  gm.closeGame(code, masterToken);
+});
+
+test('latecomers can join mid-game when host reopens registration and are counted immediately', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-late');
+  gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 20,
+  });
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+
+  assert.equal(gm.getPublicState(code).expectedAnswerCount, 2);
+  gm.setRegistrationOpen(code, masterToken, true);
+  const late = gm.joinTeam({ code, teamName: 'Gamma', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's3');
+  const afterJoin = gm.getPublicState(code);
+  assert.equal(afterJoin.expectedAnswerCount, 3);
+  assert.equal(afterJoin.teams.find((t) => t.id === late.teamId)?.joinedLate, true);
+  gm.closeGame(code, masterToken);
+});
+
+test('removing a battle finalist safely aborts battle back to THEME_LEADERBOARD and clears double points', () => {
+  const gm = new GameManager({ autoRevealDelayMs: 0, snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-battle-rm');
+  const t1 = gm.joinTeam({ code, teamName: 'Alpha', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+  const t2 = gm.joinTeam({ code, teamName: 'Beta', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+  gm.joinTeam({ code, teamName: 'Gamma', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's3');
+  gm.updateSettings(code, masterToken, {
+    selectedThemeIds: ['geographie'],
+    questionTimerSeconds: 20,
+  });
+  gm.startGame(code, masterToken);
+  gm.launchNextQuestion(code, masterToken);
+  gm.skipQuestion(code, masterToken);
+  gm.setNextQuestionDoublePoints(code, masterToken, true);
+  gm.showThemeLeaderboard(code, masterToken);
+  gm.startBattlePredictions(code, masterToken);
+  assert.equal(gm.getPublicState(code).phase, 'PREDICTION_OPEN');
+  assert.equal(gm.getPublicState(code).nextQuestionDoublePoints, false);
+
+  gm.removeTeam(code, masterToken, t1.teamId);
+  const afterRemove = gm.getPublicState(code);
+  assert.equal(afterRemove.phase, 'THEME_LEADERBOARD');
+  assert.equal(afterRemove.battle, null);
+  assert.ok(afterRemove.teams.some((t) => t.id === t2.teamId));
+  gm.closeGame(code, masterToken);
+});
+
+test('atomic snapshot persistence restores active game state paused safely across restart', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-battle-snap-'));
+  const snapPath = path.join(tmpDir, 'games-snapshot.json');
+  try {
+    const gm1 = new GameManager({ autoRevealDelayMs: 0, snapshotPath: snapPath });
+    const { code, masterToken } = gm1.createGame('master-snap');
+    const t1 = gm1.joinTeam({ code, teamName: 'Soleil', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's1');
+    gm1.joinTeam({ code, teamName: 'Lune', avatar: DEFAULT_AVATAR, clan: DEFAULT_CLAN }, 's2');
+    gm1.updateSettings(code, masterToken, {
+      selectedThemeIds: ['geographie'],
+      questionTimerSeconds: 25,
+    });
+    gm1.startGame(code, masterToken);
+    gm1.launchNextQuestion(code, masterToken);
+    gm1.adjustTeamScore(code, masterToken, t1.teamId, 120);
+    gm1.flushSnapshot();
+    gm1.dispose();
+
+    const gm2 = new GameManager({ autoRevealDelayMs: 0, snapshotPath: snapPath });
+    const restored = gm2.getPublicState(code);
+    assert.equal(restored.phase, 'QUESTION_ACTIVE');
+    assert.equal(restored.paused, true);
+    assert.equal(restored.teams.find((t) => t.id === t1.teamId)?.score, 120);
+    gm2.dispose();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+

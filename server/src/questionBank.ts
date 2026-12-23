@@ -15,7 +15,7 @@ export const THEME_DEFINITIONS: Array<Omit<ThemeMeta, 'questionCount'>> = [
     id: 'geographie',
     name: 'Géographie',
     description: 'Pays, capitales, départements français, fleuves, montagnes et merveilles.',
-    accentColor: '#24C8B5',
+    accentColor: '#1F8A70',
     icon: 'globe',
   },
   {
@@ -29,7 +29,7 @@ export const THEME_DEFINITIONS: Array<Omit<ThemeMeta, 'questionCount'>> = [
     id: 'sciences',
     name: 'Sciences',
     description: 'Espace, corps humain, physique et découvertes naturelles.',
-    accentColor: '#6C4BEF',
+    accentColor: '#2C5FA8',
     icon: 'atom',
   },
   {

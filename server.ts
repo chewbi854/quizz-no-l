@@ -9,7 +9,15 @@ const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function start() {
-  const { app, httpServer } = createQuizBattleServer();
+  const { app, httpServer, dispose } = createQuizBattleServer();
+
+  const shutdown = () => {
+    dispose();
+    httpServer.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000).unref?.();
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 
   if (!isProduction) {
     const vite = await createViteServer({

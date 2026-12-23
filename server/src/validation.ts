@@ -26,13 +26,27 @@ function idEnum(items: ReadonlyArray<{ readonly id: string }>) {
   return z.string().refine((val) => allowed.has(val), { message: 'Option invalide.' });
 }
 
+const INVISIBLE_OR_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+
+const cleanVisibleText = (s: string) =>
+  s
+    .replace(INVISIBLE_OR_CONTROL_RE, '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const countAlnumChars = (s: string) =>
+  (s.normalize('NFKD').match(/[\p{L}\p{N}]/gu) ?? []).length;
+
 const cleanText = (min: number, max: number) =>
   z
     .string()
-    .trim()
-    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .transform(cleanVisibleText)
     .refine((s) => s.length >= min && s.length <= max, {
       message: `Longueur attendue entre ${min} et ${max} caractères.`,
+    })
+    .refine((s) => countAlnumChars(s) >= Math.min(2, min), {
+      message: 'Le nom doit contenir au moins 2 lettres ou chiffres.',
     });
 
 export const roomCodeSchema = z
@@ -76,14 +90,12 @@ export const joinTeamSchema = z.object({
   teamName: cleanText(2, 24),
   member1: z
     .string()
-    .trim()
-    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .transform(cleanVisibleText)
     .refine((s) => s.length <= 20, 'Le prénom est trop long.')
     .optional(),
   member2: z
     .string()
-    .trim()
-    .transform((s) => s.replace(/\s+/g, ' ').replace(/[<>]/g, ''))
+    .transform(cleanVisibleText)
     .refine((s) => s.length <= 20, 'Le deuxième prénom est trop long.')
     .optional(),
   avatar: avatarSchema,
@@ -129,6 +141,19 @@ export const teamAuthSchema = z.object({
   teamToken: z.string().min(16).max(128),
 });
 
+export const adjustScoreSchema = masterAuthSchema.extend({
+  teamId: z.string().min(4).max(64),
+  delta: z.number().int().min(-1000).max(1000).refine((v) => v !== 0, {
+    message: 'L’ajustement doit être non nul.',
+  }),
+});
+
 export function normalizeTeamNameKey(name: string): string {
-  return name.trim().toLocaleLowerCase('fr').replace(/\s+/g, ' ');
+  const clean = cleanVisibleText(name);
+  const folded = clean
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+  return folded || clean.toLocaleLowerCase('fr');
 }

@@ -135,83 +135,60 @@ export function loadPublicAppUrl(): string {
   }
 }
 
-export function saveMasterSession(session: StoredMasterSession | null): void {
+function readJson<T>(key: string): T | null {
   try {
-    if (!session) {
-      localStorage.removeItem(MASTER_SESSION_KEY);
+    return safeParse<T>(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function writeJson<T>(key: string, value: T | null): void {
+  try {
+    if (value === null) {
+      localStorage.removeItem(key);
     } else {
-      localStorage.setItem(MASTER_SESSION_KEY, JSON.stringify(session));
+      localStorage.setItem(key, JSON.stringify(value));
     }
   } catch {
     // Ignore storage quota / privacy mode errors
   }
+}
+
+export function saveMasterSession(session: StoredMasterSession | null): void {
+  writeJson(MASTER_SESSION_KEY, session);
 }
 
 export function loadMasterSession(): StoredMasterSession | null {
-  try {
-    const parsed = safeParse<StoredMasterSession>(localStorage.getItem(MASTER_SESSION_KEY));
-    if (parsed?.code && parsed?.masterToken) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
+  const parsed = readJson<StoredMasterSession>(MASTER_SESSION_KEY);
+  return parsed?.code && parsed?.masterToken ? parsed : null;
 }
 
 export function saveRemoteSession(session: StoredMasterSession | null): void {
-  try {
-    if (!session) {
-      localStorage.removeItem(REMOTE_SESSION_KEY);
-    } else {
-      localStorage.setItem(REMOTE_SESSION_KEY, JSON.stringify(session));
-    }
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
+  writeJson(REMOTE_SESSION_KEY, session);
 }
 
 export function loadRemoteSession(): StoredMasterSession | null {
-  try {
-    const parsed = safeParse<StoredMasterSession>(localStorage.getItem(REMOTE_SESSION_KEY));
-    if (parsed?.code && parsed?.masterToken) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
+  const parsed = readJson<StoredMasterSession>(REMOTE_SESSION_KEY);
+  return parsed?.code && parsed?.masterToken ? parsed : null;
 }
 
 export function savePlayerSession(session: StoredPlayerSession | null): void {
-  try {
-    if (!session) {
-      localStorage.removeItem(PLAYER_SESSION_KEY);
-    } else {
-      localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(session));
-    }
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
+  writeJson(PLAYER_SESSION_KEY, session);
 }
 
 export function loadPlayerSession(): StoredPlayerSession | null {
-  try {
-    const parsed = safeParse<StoredPlayerSession>(localStorage.getItem(PLAYER_SESSION_KEY));
-    if (parsed?.code && parsed?.teamId && parsed?.teamToken) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
+  const parsed = readJson<StoredPlayerSession>(PLAYER_SESSION_KEY);
+  return parsed?.code && parsed?.teamId && parsed?.teamToken ? parsed : null;
 }
 
 export function savePrefs(prefs: StoredPrefs): void {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore
-  }
+  writeJson(PREFS_KEY, prefs);
 }
 
 export function loadPrefs(): StoredPrefs {
+  const parsed = readJson<StoredPrefs>(PREFS_KEY);
   try {
-    const parsed = safeParse<StoredPrefs>(localStorage.getItem(PREFS_KEY));
     return {
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       reducedMotion:

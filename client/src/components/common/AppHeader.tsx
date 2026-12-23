@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { Volume2, VolumeX, Wind } from 'lucide-react';
 import type { ConnectionState } from '../../hooks/useSocketConnection.ts';
 
 interface AppHeaderProps {
@@ -9,7 +9,6 @@ interface AppHeaderProps {
   onToggleSound: () => void;
   onToggleReducedMotion: () => void;
   onNavigateHome: () => void;
-  subtitle?: string;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -22,65 +21,58 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const connectionLabel =
     connectionStatus === 'connected'
-      ? 'Connecté'
+      ? 'En ligne'
       : connectionStatus === 'reconnecting'
-        ? 'Reconnexion...'
+        ? 'Reconnexion…'
         : 'Hors ligne';
 
   const dotColor =
     connectionStatus === 'connected'
-      ? 'bg-[#24C8B5]'
+      ? 'bg-[#2E9E75]'
       : connectionStatus === 'reconnecting'
-        ? 'bg-[#FFB547] animate-pulse'
-        : 'bg-[#F16B73]';
+        ? 'bg-[#E8A838]'
+        : 'bg-[#D14B4B]';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#251B4D]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[#FAF7F0]/12 bg-[#0F1A16]">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 h-14">
-        {/* Brand mark */}
         <button
           type="button"
           onClick={onNavigateHome}
-          className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white hover:text-[#24C8B5] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#FAF7F0] hover:text-[#E8A838] transition-colors whitespace-nowrap shrink-0"
         >
-          Quiz Battle
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8A838] text-[#14221D] text-sm font-black"
+            aria-hidden="true"
+          >
+            Q
+          </span>
+          <span>Quiz Battle</span>
         </button>
 
-        {/* Controls */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Genuine live Socket.IO connection indicator */}
-          <div
-            className="hidden sm:flex items-center gap-2 text-xs font-semibold text-[#C5BEDF] whitespace-nowrap shrink-0"
-            aria-live="polite"
-          >
-            <span className={`w-2 h-2 rounded-full ${dotColor}`} aria-hidden="true" />
-            {connectionStatus === 'disconnected' ? (
-              <WifiOff className="w-3.5 h-3.5 text-[#F16B73]" aria-hidden="true" />
-            ) : (
-              <Wifi className="w-3.5 h-3.5 text-[#C5BEDF]" aria-hidden="true" />
-            )}
-            <span>{connectionLabel}</span>
-          </div>
-
-          <span
-            className={`sm:hidden w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`}
-            role="status"
-            aria-label={connectionLabel}
-            title={connectionLabel}
-          />
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {connectionStatus !== 'connected' && (
+            <div
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#FAF7F0] whitespace-nowrap shrink-0 px-2 py-1 rounded-lg bg-[#1D2F28] border border-[#FAF7F0]/12"
+              aria-live="polite"
+            >
+              <span className={`w-2 h-2 rounded-full ${dotColor}`} aria-hidden="true" />
+              <span>{connectionLabel}</span>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={onToggleReducedMotion}
             aria-label={reducedMotion ? 'Activer les animations' : 'Réduire les animations'}
             title={reducedMotion ? 'Activer les animations' : 'Réduire les animations'}
-            className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl transition whitespace-nowrap shrink-0 ${
+            className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border transition whitespace-nowrap shrink-0 ${
               reducedMotion
-                ? 'bg-[#FFB547] text-[#23194A]'
-                : 'bg-white/10 text-white hover:bg-white/20'
+                ? 'bg-[#E8A838] border-[#E8A838] text-[#14221D]'
+                : 'bg-[#1D2F28] border-[#FAF7F0]/12 text-[#FAF7F0] hover:bg-[#253B33]'
             }`}
           >
-            <Sparkles className="w-4 h-4" />
+            <Wind className="w-4 h-4" />
           </button>
 
           <button
@@ -88,10 +80,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             onClick={onToggleSound}
             aria-label={soundEnabled ? 'Couper les sons' : 'Activer les sons'}
             title={soundEnabled ? 'Couper les sons' : 'Activer les sons'}
-            className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl transition whitespace-nowrap shrink-0 ${
+            className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border transition whitespace-nowrap shrink-0 ${
               soundEnabled
-                ? 'bg-white/10 text-white hover:bg-white/20'
-                : 'bg-[#F16B73] text-white'
+                ? 'bg-[#1D2F28] border-[#FAF7F0]/12 text-[#FAF7F0] hover:bg-[#253B33]'
+                : 'bg-[#D14B4B] border-[#D14B4B] text-[#FAF7F0]'
             }`}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}

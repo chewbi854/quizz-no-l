@@ -23,6 +23,7 @@ export function createQuizBattleServer(): {
   httpServer: http.Server;
   io: Server;
   manager: GameManager;
+  dispose: () => void;
 } {
   const app = express();
   app.set('trust proxy', 1);
@@ -85,7 +86,12 @@ export function createQuizBattleServer(): {
     transports: ['websocket', 'polling'],
   });
 
-  registerSocketHandlers(io, manager);
+  const handlers = registerSocketHandlers(io, manager);
 
-  return { app, httpServer, io, manager };
+  const dispose = () => {
+    handlers.dispose();
+    manager.dispose();
+  };
+
+  return { app, httpServer, io, manager, dispose };
 }

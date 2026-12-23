@@ -117,10 +117,10 @@ export const AvatarSvg: React.FC<AvatarSvgProps> = ({
   const hairDark = darkenHex(hair, 0.22);
   const hairLight = lightenHex(hair, 0.2);
   const eyeColor = lookupColor(EYE_COLORS, avatar.eyeColor, '#54331C');
-  const outfit = lookupColor(OUTFIT_COLORS, avatar.outfitColor, '#6C4BEF');
+  const outfit = lookupColor(OUTFIT_COLORS, avatar.outfitColor, '#2C5FA8');
   const outfitDark = darkenHex(outfit, 0.22);
   const outfitLight = lightenHex(outfit, 0.22);
-  const bg = lookupColor(BACKGROUND_STYLES, avatar.backgroundStyle, '#30245E');
+  const bg = lookupColor(BACKGROUND_STYLES, avatar.backgroundStyle, '#14221D');
   const bgLight = lightenHex(bg, 0.18);
 
   const gradId = React.useId().replace(/:/g, '');
@@ -762,7 +762,7 @@ export const AvatarSvg: React.FC<AvatarSvgProps> = ({
 
       {showClanBadge && clan && (
         <span
-          className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-[#30245E] text-white shadow-md"
+          className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-[#14221D] text-white shadow-md"
           style={{
             backgroundColor: clan.secondaryColor,
             width: Math.max(20, Math.round(size * 0.3)),

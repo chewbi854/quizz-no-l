@@ -4,6 +4,7 @@ import type { AckResponse, PodiumStep } from '../../shared/types.ts';
 import { GameError, GameManager } from './gameManager.ts';
 import { SlidingRateLimiter } from './rateLimiter.ts';
 import {
+  adjustScoreSchema,
   joinTeamSchema,
   masterAuthSchema,
   roomCodeSchema,
@@ -39,7 +40,7 @@ function safeAck<T>(ack: unknown, response: AckResponse<T>): void {
   }
 }
 
-export function registerSocketHandlers(io: Server, manager: GameManager): void {
+export function registerSocketHandlers(io: Server, manager: GameManager): { dispose: () => void } {
   const lookupLimiter = new SlidingRateLimiter(20, 60_000);
   const actionLimiter = new SlidingRateLimiter(90, 10_000);
 
@@ -233,10 +234,54 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
       }
     });
 
+    socket.on('master:setDoublePoints', (payload: unknown, ack?: unknown) => {
+      try {
+        const parsed = masterAuthSchema.extend({ enabled: z.boolean() }).parse(payload);
+        manager.setNextQuestionDoublePoints(parsed.code, parsed.masterToken, parsed.enabled);
+        emitGameUpdate(parsed.code);
+        safeAck(ack, { ok: true, data: manager.getMasterState(parsed.code) });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
     socket.on('master:closeAnswers', (payload: unknown, ack?: unknown) => {
       try {
         const parsed = masterAuthSchema.parse(payload);
         manager.closeAnswers(parsed.code, parsed.masterToken);
+        emitGameUpdate(parsed.code);
+        safeAck(ack, { ok: true, data: manager.getMasterState(parsed.code) });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('master:togglePause', (payload: unknown, ack?: unknown) => {
+      try {
+        const parsed = masterAuthSchema.parse(payload);
+        manager.togglePause(parsed.code, parsed.masterToken);
+        emitGameUpdate(parsed.code);
+        safeAck(ack, { ok: true, data: manager.getMasterState(parsed.code) });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('master:skipQuestion', (payload: unknown, ack?: unknown) => {
+      try {
+        const parsed = masterAuthSchema.parse(payload);
+        manager.skipQuestion(parsed.code, parsed.masterToken);
+        emitGameUpdate(parsed.code);
+        safeAck(ack, { ok: true, data: manager.getMasterState(parsed.code) });
+      } catch (err) {
+        safeAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('master:adjustScore', (payload: unknown, ack?: unknown) => {
+      try {
+        const parsed = adjustScoreSchema.parse(payload);
+        manager.adjustTeamScore(parsed.code, parsed.masterToken, parsed.teamId, parsed.delta);
         emitGameUpdate(parsed.code);
         safeAck(ack, { ok: true, data: manager.getMasterState(parsed.code) });
       } catch (err) {
@@ -516,4 +561,10 @@ export function registerSocketHandlers(io: Server, manager: GameManager): void {
       }
     });
   });
+
+  return {
+    dispose: () => {
+      clearInterval(pruneTimer);
+    },
+  };
 }
