@@ -35,7 +35,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     <div className="space-y-3">
       {title && <h3 className="font-display text-xl font-bold text-[#F8FAFC]">{title}</h3>}
       <ul className="space-y-2">
-        {ordered.map((team) => {
+        {ordered.map((team, index) => {
           const rank = mode === 'theme' ? team.themeRank : team.rank;
           const isMe = highlightTeamId === team.id;
           const delta = mode === 'overall' ? team.previousRank - team.rank : 0;
@@ -51,7 +51,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           return (
             <li
               key={team.id}
-              className={`flex items-center gap-3 rounded-xl px-3.5 sm:px-4 ${
+              style={
+                {
+                  // Part de l'ancienne place (78 px par ligne) puis rejoint la nouvelle.
+                  '--qb-from': `${delta * 78}px`,
+                  animationDelay: `${(ordered.length - 1 - index) * 140}ms`,
+                } as React.CSSProperties
+              }
+              className={`qb-rank-row ${delta > 0 ? 'qb-climb' : ''} flex items-center gap-3 rounded-xl px-3.5 sm:px-4 ${
                 compact ? 'py-2.5' : 'py-3'
               } border ${
                 isMe

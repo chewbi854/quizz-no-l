@@ -1,3 +1,4 @@
+import { PhaseCurtain } from '../components/common/PhaseCurtain.tsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -357,6 +358,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
 
   return (
     <main className="min-h-screen w-full px-6 sm:px-10 py-5 flex flex-col justify-between gap-5 max-w-[1440px] mx-auto">
+      <PhaseCurtain phase={game.phase} />
       {/* Minimal non-interactive TV header (NO buttons) */}
       <header className="flex items-center justify-between gap-4 border-b border-[#F8FAFC]/12 pb-3.5">
         <div className="flex items-center gap-3">
@@ -634,7 +636,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                   {activeQ.prompt}
                 </h1>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 qb-answers">
                   {activeQ.choices.map((choice, idx) => {
                     const style = ANSWER_CHOICE_STYLES[idx];
                     return (
@@ -731,7 +733,7 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                 {revealedQ.prompt}
               </h1>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 qb-answers">
                 {revealedQ.choices.map((choice, idx) => {
                   const isCorrect = idx === revealedQ.correctIndex;
                   const style = ANSWER_CHOICE_STYLES[idx];

@@ -19,9 +19,9 @@ interface AnimatedTopFourLeaderboardProps {
 const ROW_HEIGHT = 76;
 const ROW_GAP = 12;
 const STRIDE = ROW_HEIGHT + ROW_GAP;
-const BEAT_DELAY_MS = 340;
-const SLIDE_DURATION_MS = 860;
-const COUNT_DURATION_MS = 820;
+const BEAT_DELAY_MS = 1100;
+const SLIDE_DURATION_MS = 1400;
+const COUNT_DURATION_MS = 1400;
 
 interface LeaderboardRowProps {
   team: PublicTeam;
