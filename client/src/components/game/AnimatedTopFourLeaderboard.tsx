@@ -23,11 +23,6 @@ const BEAT_DELAY_MS = 340;
 const SLIDE_DURATION_MS = 860;
 const COUNT_DURATION_MS = 820;
 
-function prefersSystemReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 interface LeaderboardRowProps {
   team: PublicTeam;
   phase: 'before' | 'after';
@@ -263,7 +258,7 @@ export const AnimatedTopFourLeaderboard: React.FC<AnimatedTopFourLeaderboardProp
   );
 
   const shouldAnimate = useMemo(() => {
-    if (reducedMotion || prefersSystemReducedMotion()) return false;
+    if (reducedMotion) return false;
     const hasPrevious = teams.some((t) => t.previousRank > 0);
     if (!hasPrevious) return false;
     return animatedRows.some(

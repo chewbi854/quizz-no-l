@@ -26,7 +26,7 @@ export default function App() {
   const isTvDisplay = route === '/maitre';
 
   return (
-    <div className="min-h-screen studio-backdrop text-[#F8F7FC] flex flex-col">
+    <div className="min-h-screen studio-backdrop text-[#F8FAFC] flex flex-col">
       {!isTvDisplay && (
         <AppHeader
           connectionStatus={status}

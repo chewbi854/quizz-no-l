@@ -331,29 +331,7 @@
   scrollbar-width: none;
 }
 
-/* Respect both OS preference and explicit in-app reduced motion toggle */
-@media (prefers-reduced-motion: reduce) {
-  .anim-fade-up,
-  .anim-pop-in,
-  .anim-vs-left,
-  .anim-vs-right,
-  .anim-question-enter,
-  .anim-reveal-enter,
-  .anim-bar-grow,
-  .anim-overtake-flash,
-  .anim-overtake-pop,
-  .anim-rank-pop,
-  .anim-podium-rise,
-  .anim-podium-avatar,
-  .anim-crown,
-  .anim-sheen,
-  .anim-spotlight {
-    animation: none !important;
-  }
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-  }
-}
+/* Explicit in-app reduced motion toggle (animations stay enabled by default for the TV game show) */
 
 html[data-reduced-motion="true"] .anim-fade-up,
 html[data-reduced-motion="true"] .anim-pop-in,

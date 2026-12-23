@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, Wind } from 'lucide-react';
+import { Volume2, VolumeX, Zap, ZapOff } from 'lucide-react';
 import type { ConnectionState } from '../../hooks/useSocketConnection.ts';
 
 interface AppHeaderProps {
@@ -64,15 +64,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleReducedMotion}
-            aria-label={reducedMotion ? 'Activer les animations' : 'Réduire les animations'}
-            title={reducedMotion ? 'Activer les animations' : 'Réduire les animations'}
+            aria-label={reducedMotion ? 'Activer les animations' : 'Couper les animations'}
+            title={reducedMotion ? 'Animations coupées (cliquer pour activer)' : 'Animations actives (cliquer pour couper)'}
             className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border transition whitespace-nowrap shrink-0 ${
               reducedMotion
-                ? 'bg-[#F5B82E] border-[#F5B82E] text-[#0F1E3A]'
+                ? 'bg-[#E1495E] border-[#E1495E] text-[#F8FAFC]'
                 : 'bg-[#16294F] border-[#F8FAFC]/12 text-[#F8FAFC] hover:bg-[#1E3563]'
             }`}
           >
-            <Wind className="w-4 h-4" />
+            {reducedMotion ? <ZapOff className="w-4 h-4" /> : <Zap className="w-4 h-4" />}
           </button>
 
           <button

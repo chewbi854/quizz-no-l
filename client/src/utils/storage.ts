@@ -1,7 +1,7 @@
 const MASTER_SESSION_KEY = 'qb_master_session_v1';
 const REMOTE_SESSION_KEY = 'qb_remote_session_v1';
 const PLAYER_SESSION_KEY = 'qb_player_session_v1';
-const PREFS_KEY = 'qb_prefs_v1';
+const PREFS_KEY = 'qb_prefs_v2';
 const PUBLIC_APP_URL_KEY = 'qb_public_app_url_v1';
 
 export interface StoredMasterSession {
@@ -188,15 +188,8 @@ export function savePrefs(prefs: StoredPrefs): void {
 
 export function loadPrefs(): StoredPrefs {
   const parsed = readJson<StoredPrefs>(PREFS_KEY);
-  try {
-    return {
-      soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
-      reducedMotion:
-        typeof parsed?.reducedMotion === 'boolean'
-          ? parsed.reducedMotion
-          : typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-    };
-  } catch {
-    return { soundEnabled: true, reducedMotion: false };
-  }
+  return {
+    soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+    reducedMotion: typeof parsed?.reducedMotion === 'boolean' ? parsed.reducedMotion : false,
+  };
 }
