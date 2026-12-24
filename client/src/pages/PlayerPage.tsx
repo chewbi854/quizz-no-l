@@ -365,7 +365,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">
             {joinStep === 'code' && 'Rejoindre Quiz Battle'}
             {joinStep === 'identity' && 'Nom de votre équipe'}
-            {joinStep === 'avatar' && 'Choisissez votre avatar'}
+            {joinStep === 'avatar' && 'Prenez votre photo'}
           </h1>
         </div>
 
@@ -449,7 +449,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                 type="submit"
                 className="flex-1 min-h-[52px] rounded-xl bg-[#F5B82E] text-[#0F1E3A] font-display font-extrabold text-lg inline-flex items-center justify-center gap-2 active:scale-[0.98] transition"
               >
-                Choisir mon avatar
+                Prendre ma photo
                 <ArrowRight className="w-5 h-5" />
               </button>
             </div>
@@ -723,7 +723,7 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                       }`}
                     >
                       <span
-                        className="w-11 h-11 rounded-xl flex items-center justify-center font-display text-2xl font-black shrink-0"
+                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center font-display text-4xl sm:text-5xl font-black shrink-0"
                         style={
                           !locked || chosen
                             ? { backgroundColor: style.badgeBg, color: style.badgeText }
@@ -731,9 +731,6 @@ export const PlayerPage: React.FC<PlayerPageProps> = ({
                         }
                       >
                         {style.letter}
-                      </span>
-                      <span className="text-xl sm:text-2xl tracking-tight leading-none">
-                        {style.colorName}
                       </span>
                       {chosen && hasAnswered && (
                         <CheckCircle2

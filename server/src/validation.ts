@@ -18,7 +18,12 @@ import {
   OUTFIT_STYLES,
   SKIN_TONES,
 } from '../../shared/avatarOptions.ts';
-import { CLAN_EMBLEMS, ROOM_CODE_LENGTH } from '../../shared/constants.ts';
+import {
+  AVATAR_PHOTO_DATA_URL_RE,
+  CLAN_EMBLEMS,
+  MAX_AVATAR_PHOTO_DATA_URL_LENGTH,
+  ROOM_CODE_LENGTH,
+} from '../../shared/constants.ts';
 import { THEME_DEFINITIONS } from './questionBank.ts';
 
 function idEnum(items: ReadonlyArray<{ readonly id: string }>) {
@@ -57,6 +62,11 @@ export const roomCodeSchema = z
     message: `Le code de partie doit contenir ${ROOM_CODE_LENGTH} caractères.`,
   });
 
+const avatarPhotoDataUrlSchema = z
+  .string()
+  .max(MAX_AVATAR_PHOTO_DATA_URL_LENGTH, 'La photo est trop volumineuse.')
+  .regex(AVATAR_PHOTO_DATA_URL_RE, 'Format de photo invalide (JPEG, PNG ou WebP uniquement).');
+
 export const avatarSchema = z.object({
   faceShape: idEnum(FACE_SHAPES),
   skinTone: idEnum(SKIN_TONES),
@@ -75,6 +85,7 @@ export const avatarSchema = z.object({
   decorStyle: idEnum(DECOR_STYLES),
   backgroundStyle: idEnum(BACKGROUND_STYLES),
   expression: idEnum(EXPRESSION_PRESETS),
+  photoDataUrl: avatarPhotoDataUrlSchema.optional(),
 });
 
 const hexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Couleur hexadécimale invalide.');

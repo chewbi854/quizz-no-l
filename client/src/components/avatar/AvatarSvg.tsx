@@ -19,6 +19,7 @@ import {
   SKIN_TONES,
 } from '../../../../shared/avatarOptions.ts';
 import type { AvatarConfig, ClanConfig } from '../../../../shared/types.ts';
+import { isSafeAvatarPhotoDataUrl } from '../../utils/photoAvatar.ts';
 
 function lookupColor(list: Array<{ id: string; hex: string }>, id: string, fallback: string): string {
   return list.find((item) => item.id === id)?.hex ?? fallback;
@@ -111,6 +112,48 @@ export const AvatarSvg: React.FC<AvatarSvgProps> = ({
   showClanBadge = false,
   label = 'Avatar',
 }) => {
+  const safePhoto = isSafeAvatarPhotoDataUrl(avatar.photoDataUrl) ? avatar.photoDataUrl : null;
+  if (safePhoto) {
+    const borderColor = clan?.primaryColor ?? '#F5B82E';
+    const radius = Math.max(10, Math.round(size * 0.24));
+    const borderWidth = Math.max(2, Math.round(size * 0.045));
+    return (
+      <div
+        className={`relative inline-flex shrink-0 select-none ${className}`}
+        style={{ width: size, height: size }}
+        aria-label={label}
+      >
+        <div
+          className="w-full h-full overflow-hidden bg-[#0F1E3A] shadow-[0_6px_18px_rgba(6,12,28,0.38)]"
+          style={{
+            borderRadius: radius,
+            border: `${borderWidth}px solid ${borderColor}`,
+          }}
+        >
+          <img
+            src={safePhoto}
+            alt={label}
+            className="w-full h-full object-cover block"
+            draggable={false}
+            decoding="async"
+          />
+        </div>
+        {showClanBadge && clan && (
+          <span
+            className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-[#0F1E3A] text-white shadow-md"
+            style={{
+              backgroundColor: clan.secondaryColor,
+              width: Math.max(20, Math.round(size * 0.3)),
+              height: Math.max(20, Math.round(size * 0.3)),
+            }}
+          >
+            <ClanEmblemIcon emblem={clan.emblem} className="w-[58%] h-[58%]" />
+          </span>
+        )}
+      </div>
+    );
+  }
+
   const skin = lookupColor(SKIN_TONES, avatar.skinTone, '#EBB794');
   const skinShadow = darkenHex(skin, 0.14);
   const hair = lookupColor(HAIR_COLORS, avatar.hairColor, '#4A2E1E');

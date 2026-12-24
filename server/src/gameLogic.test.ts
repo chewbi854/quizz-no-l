@@ -897,4 +897,57 @@ test('atomic snapshot persistence restores active game state paused safely acros
   }
 });
 
+test('joinTeamSchema accepts safe raster avatar photoDataUrl and blocks SVG XSS or oversized payloads', () => {
+  const validPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  const accepted = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: 'Les Grimaces',
+    avatar: { ...DEFAULT_AVATAR, photoDataUrl: validPng },
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(accepted.success, true);
+
+  const svgRejected = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: 'Les Grimaces',
+    avatar: { ...DEFAULT_AVATAR, photoDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(svgRejected.success, false);
+
+  const urlRejected = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: 'Les Grimaces',
+    avatar: { ...DEFAULT_AVATAR, photoDataUrl: 'https://example.com/photo.jpg' },
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(urlRejected.success, false);
+
+  const oversizedRejected = joinTeamSchema.safeParse({
+    code: 'ABCDEF',
+    teamName: 'Les Grimaces',
+    avatar: { ...DEFAULT_AVATAR, photoDataUrl: 'data:image/jpeg;base64,' + 'A'.repeat(130_000) },
+    clan: DEFAULT_CLAN,
+  });
+  assert.equal(oversizedRejected.success, false);
+
+  const gm = new GameManager({ snapshotPath: null });
+  const { code, masterToken } = gm.createGame('master-photo');
+  gm.joinTeam(
+    {
+      code,
+      teamName: 'Les Grimaces',
+      avatar: { ...DEFAULT_AVATAR, photoDataUrl: validPng },
+      clan: DEFAULT_CLAN,
+    },
+    's1'
+  );
+  const state = gm.getPublicState(code);
+  assert.equal(state.teams[0].avatar.photoDataUrl, validPng);
+  gm.closeGame(code, masterToken);
+});
+
+
 

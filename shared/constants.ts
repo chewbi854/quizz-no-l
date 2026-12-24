@@ -8,6 +8,8 @@ export const DEFAULT_PREDICTION_BONUS = 100;
 export const DEFAULT_QUESTIONS_PER_THEME = 4;
 export const DEFAULT_QUESTION_TIMER_SECONDS = 30;
 export const QUESTION_TIMER_OPTIONS = [0, 15, 20, 30, 45, 60] as const;
+export const MAX_AVATAR_PHOTO_DATA_URL_LENGTH = 120_000;
+export const AVATAR_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
 
 /**
  * Automatically scales questions per theme with the number of participating teams

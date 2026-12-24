@@ -36,7 +36,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
 
     if ((step === 'FIRST' || step === 'COMPLETE') && firedStepRef.current !== step) {
       firedStepRef.current = step;
-      const launchDelay = step === 'COMPLETE' ? 600 : 120;
+      const launchDelay = step === 'COMPLETE' ? 1400 : 300;
 
       timers.push(
         window.setTimeout(() => {
@@ -83,8 +83,8 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
 
   const shouldCascade = jumpedToComplete || isInitialComplete;
   const thirdDelayMs = shouldCascade ? 0 : 0;
-  const secondDelayMs = shouldCascade ? 220 : 0;
-  const firstDelayMs = shouldCascade ? 440 : 0;
+  const secondDelayMs = shouldCascade ? 550 : 0;
+  const firstDelayMs = shouldCascade ? 1100 : 0;
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-[#16294F] p-5 sm:p-8 border border-[#F8FAFC]/14 min-h-[430px] sm:min-h-[490px] flex flex-col justify-center space-y-8 text-center shadow-[0_18px_48px_rgba(6,12,28,0.45)]">
@@ -116,7 +116,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
       {step === 'INTRO' && (
         <div className="relative z-10 py-10 space-y-4 anim-pop-in">
           <div className="w-20 h-20 mx-auto rounded-2xl bg-[#F5B82E]/18 border border-[#F5B82E]/40 flex items-center justify-center anim-crown-land">
-            <div className="anim-crown-float" style={{ animationDelay: '720ms' }}>
+            <div className="anim-crown-float" style={{ animationDelay: '1200ms' }}>
               <Crown className="w-10 h-10 text-[#F5B82E]" />
             </div>
           </div>
@@ -144,8 +144,8 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                     <AnimatedScore
                       from={0}
                       to={second.score}
-                      durationMs={950}
-                      delayMs={secondDelayMs + 120}
+                      durationMs={1500}
+                      delayMs={secondDelayMs + 220}
                       active={!reducedMotion}
                     />{' '}
                     pts
@@ -184,11 +184,11 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
               <div className="flex flex-col items-center gap-2 w-full">
                 <div
                   className="anim-crown-land"
-                  style={{ animationDelay: `${firstDelayMs + 340}ms` }}
+                  style={{ animationDelay: `${firstDelayMs + 500}ms` }}
                 >
                   <div
                     className="anim-crown-float"
-                    style={{ animationDelay: `${firstDelayMs + 1060}ms` }}
+                    style={{ animationDelay: `${firstDelayMs + 1700}ms` }}
                   >
                     <Crown className="w-9 h-9 text-[#F5B82E] drop-shadow-[0_4px_12px_rgba(245,184,46,0.55)]" aria-hidden="true" />
                   </div>
@@ -205,8 +205,8 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                     <AnimatedScore
                       from={0}
                       to={first.score}
-                      durationMs={1100}
-                      delayMs={firstDelayMs + 120}
+                      durationMs={1750}
+                      delayMs={firstDelayMs + 260}
                       active={!reducedMotion}
                     />{' '}
                     pts
@@ -254,8 +254,8 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
                     <AnimatedScore
                       from={0}
                       to={third.score}
-                      durationMs={850}
-                      delayMs={thirdDelayMs + 120}
+                      durationMs={1350}
+                      delayMs={thirdDelayMs + 200}
                       active={!reducedMotion}
                     />{' '}
                     pts
@@ -293,7 +293,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({ teams, step, reducedMoti
       {step === 'COMPLETE' && ranked.length > 3 && (
         <div
           className="relative z-10 max-w-lg mx-auto pt-4 border-t border-[#F8FAFC]/12 space-y-2 text-left anim-fade-up"
-          style={{ animationDelay: '750ms' }}
+          style={{ animationDelay: '1650ms' }}
         >
           <h4 className="text-sm font-bold text-[#B8C7E0] text-center">Autres équipes</h4>
           {ranked.slice(3).map((team) => (

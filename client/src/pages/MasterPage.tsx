@@ -650,17 +650,12 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                           borderColor: style.border,
                         }}
                       >
-                        <div className="flex flex-col items-center shrink-0 gap-1">
-                          <span
-                            className="w-11 h-11 rounded-lg flex items-center justify-center font-display text-2xl font-black"
-                            style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
-                          >
-                            {ANSWER_LETTERS[idx]}
-                          </span>
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider leading-none opacity-95">
-                            {style.colorName}
-                          </span>
-                        </div>
+                        <span
+                          className="w-12 h-12 rounded-lg flex items-center justify-center font-display text-2xl font-black shrink-0"
+                          style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
+                        >
+                          {ANSWER_LETTERS[idx]}
+                        </span>
                         <span className="font-display font-bold text-xl sm:text-2xl leading-snug">
                           {choice}
                         </span>
@@ -756,14 +751,9 @@ export const MasterPage: React.FC<MasterPageProps> = ({
                       >
                         {isCorrect ? <Check className="w-6 h-6" /> : ANSWER_LETTERS[idx]}
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider leading-none mb-0.5 opacity-85">
-                          {style.colorName}
-                        </p>
-                        <span className="font-display font-bold text-lg sm:text-xl leading-snug block">
-                          {choice}
-                        </span>
-                      </div>
+                      <span className="font-display font-bold text-lg sm:text-xl leading-snug block min-w-0">
+                        {choice}
+                      </span>
                     </div>
                   );
                 })}

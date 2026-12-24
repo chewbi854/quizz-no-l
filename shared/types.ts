@@ -37,6 +37,7 @@ export interface AvatarConfig {
   decorStyle: string;
   backgroundStyle: string;
   expression: string;
+  photoDataUrl?: string;
 }
 
 export interface ClanConfig {
