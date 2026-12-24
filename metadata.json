@@ -1,6 +1,6 @@
 {
   "name": "Quiz Battle",
   "description": "Jeu télévisé familial de culture générale multijoueur en temps réel avec avatars cartoon personnalisables, pronostics, Battles et podium final.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": []
 }
